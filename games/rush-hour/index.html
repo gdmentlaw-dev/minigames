@@ -265,13 +265,12 @@
   const sfx = {
     tick() {        // 끌다가 한 칸 지날 때 '틱'
       const a = !muted && audio(); if (!a) return;
-      tone(a, a.currentTime, 900, 600, 0.04, 0.05, "square");
+      tone(a, a.currentTime, 180, 90, 0.07, 0.18);
     },
     drop() {        // 차를 내려놓을 때 '툭'
       const a = !muted && audio(); if (!a) return;
       const t = a.currentTime;
-      tone(a, t, 170, 60, 0.12, 0.35);
-      swish(a, t, 1800, 500, 0.06, 0.12, 0.8);
+      tone(a, t, 150, 55, 0.12, 0.35);
     },
     undo() {        // 되돌리기: 살짝 낮아지는 소리
       const a = !muted && audio(); if (!a) return;
