@@ -276,6 +276,12 @@
       const a = !muted && audio(); if (!a) return;
       tone(a, a.currentTime, 520, 330, 0.09, 0.12, "triangle");
     },
+    reset() {       // 처음부터: 차들이 '스르륵' 제자리로 돌아가는 소리
+      const a = !muted && audio(); if (!a) return;
+      const t = a.currentTime;
+      swish(a, t, 1400, 350, 0.25, 0.22, 0.9);
+      tone(a, t + 0.18, 150, 60, 0.12, 0.3);
+    },
     hint() {        // 힌트: 반짝
       const a = !muted && audio(); if (!a) return;
       const t = a.currentTime;
@@ -590,7 +596,7 @@
     if (c.h) c.x = h.from; else c.y = h.from;
     cur.moves = h.moves; place(c); clearHint(); updateInfo(); sfx.undo();
   };
-  $("btn-reset").onclick = () => startLevel(cur.level.id, cur);
+  $("btn-reset").onclick = () => { sfx.reset(); startLevel(cur.level.id, cur); };
   $("btn-hint").onclick = useHint;
   $("btn-list").onclick = renderSelect;
   $("c-list").onclick = renderSelect;
