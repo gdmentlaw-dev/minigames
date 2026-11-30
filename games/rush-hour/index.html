@@ -485,7 +485,8 @@
   function refreshHud(noHintMsg) {
     if (!cur) return;
     const earned = earnedHints(), avail = earned - cur.used;
-    $("timer").textContent = "⏱ " + fmtTime(cur.elapsed);
+    const remain = fmtTime(Math.ceil((timeEarned() + 1) * HINT_TIME - cur.elapsed));  // 다음 힌트까지 카운트다운 (타이머와 안내 문구가 같은 값)
+    $("timer").textContent = "⏱ " + (earned < HINT_MAX ? remain : "-");
     $("btn-hint").textContent = "💡 힌트 " + Math.max(0, avail);
     $("btn-hint").classList.toggle("empty", avail <= 0);
     if (cur.done) { $("msg").innerHTML = "&nbsp;"; return; }
@@ -496,7 +497,7 @@
     else if (Date.now() < cur.flashUntil) t = "💡 힌트가 생겼어요!";
     else if (earned < HINT_MAX) {                     // 다음 힌트까지 남은 조건 (이동 또는 시간 중 먼저 채워지는 쪽)
       const mv = cur.level.min + (movesEarned() + 1) * hintStep(cur.level) - cur.peak;
-      t = `💡 다음 힌트까지 이동 ${mv}번 또는 ${fmtTime(Math.ceil((timeEarned() + 1) * HINT_TIME - cur.elapsed))}`;
+      t = `💡 다음 힌트까지 이동 ${mv}번 또는 ${remain}`;
     } else if (avail <= 0 && noHintMsg) t = "💡 이 레벨의 힌트를 모두 썼어요";
     else if (earned >= HINT_MAX) t = "💡 이 레벨의 힌트를 모두 얻었어요";
     $("msg").textContent = t || " ";
