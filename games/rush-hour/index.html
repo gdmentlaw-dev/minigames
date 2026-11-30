@@ -555,7 +555,7 @@
 
   let drag = null;
   function dragStart(e, i) {
-    if (cur.done) return;
+    if (cur.done || cur.lock) return;
     e.preventDefault();
     const c = cur.cars[i], [lo, hi] = range(i);
     drag = { i, lo, hi, startPos: c.h ? c.x : c.y, startPx: c.h ? e.clientX : e.clientY, pos: c.h ? c.x : c.y };
@@ -593,13 +593,37 @@
     else if (np !== op) sfx.drop();
   }
 
+  // 차를 새 자리로 미끄러지듯 옮긴다 (ms: 걸리는 시간, ease: 움직임 곡선)
+  function slideTo(c, ms, ease) {
+    c.el.style.transition = `left ${ms}ms ${ease}, top ${ms}ms ${ease}`;
+    place(c);
+    setTimeout(() => { c.el.style.transition = ""; }, ms + 30);
+  }
   $("btn-undo").onclick = () => {
-    if (cur.done || !cur.hist.length) return;
+    if (cur.done || cur.lock || !cur.hist.length) return;
     const h = cur.hist.pop(), c = cur.cars[h.i];
     if (c.h) c.x = h.from; else c.y = h.from;
-    cur.moves = h.moves; place(c); clearHint(); updateInfo(); sfx.undo();
+    cur.moves = h.moves; clearHint(); updateInfo(); sfx.undo();
+    slideTo(c, 300, "cubic-bezier(.3,1.5,.5,1)");   // 살짝 튕기며 돌아옴
+    c.el.animate([{ filter: "brightness(1.5)" }, { filter: "brightness(1)" }], 300);
   };
-  $("btn-reset").onclick = () => { sfx.reset(); startLevel(cur.level.id, cur); };
+  $("btn-reset").onclick = () => {
+    if (cur.lock) return;
+    sfx.reset();
+    const old = cur.cars.map((c) => ({ x: c.x, y: c.y }));
+    startLevel(cur.level.id, cur);
+    // 새 판을 그린 뒤, 차들을 방금 있던 자리에서 시작 자리로 스르륵 미끄러지게 한다
+    cur.lock = true;
+    const to = cur.cars.map((c) => ({ x: c.x, y: c.y }));
+    cur.cars.forEach((c, i) => { c.x = old[i].x; c.y = old[i].y; c.el.style.transition = "none"; place(c); });
+    board.offsetWidth;   // 위치를 먼저 확정
+    cur.cars.forEach((c, i) => {
+      c.x = to[i].x; c.y = to[i].y;
+      slideTo(c, 420, "cubic-bezier(.4,0,.2,1)");
+    });
+    const mine = cur;
+    setTimeout(() => { mine.lock = false; }, 450);
+  };
   $("btn-hint").onclick = useHint;
   $("btn-list").onclick = renderSelect;
   $("c-list").onclick = renderSelect;
