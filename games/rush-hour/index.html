@@ -279,8 +279,11 @@
     reset() {       // 처음부터: 차들이 '스르륵' 제자리로 돌아가는 소리
       const a = !muted && audio(); if (!a) return;
       const t = a.currentTime;
-      swish(a, t, 1400, 350, 0.25, 0.22, 0.9);
-      tone(a, t + 0.18, 150, 60, 0.12, 0.3);
+      // 카드를 섞듯 '착-착-착' 짧게 세 번, 마지막은 살짝 낮게
+      [0, 0.07, 0.14].forEach((d, i) => {
+        swish(a, t + d, 2500 - i * 500, 900 - i * 200, 0.06, 0.3, 0.7);
+        tone(a, t + d, 200 - i * 40, 90, 0.06, 0.15);
+      });
     },
     hint() {        // 힌트: 반짝
       const a = !muted && audio(); if (!a) return;
