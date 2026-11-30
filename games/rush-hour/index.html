@@ -121,6 +121,11 @@
   #clear.on { display: flex; }
   #c-nexts { display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
   #c-nexts .btn { position: relative; }
+  #c-nexts { gap: 18px; }
+  #c-nexts .tip { position: absolute; top: -13px; left: 12px; background: #fff; color: #2b313b; font-size: 11px; font-weight: 800;
+                  padding: 2px 8px; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,.3); white-space: nowrap; pointer-events: none; }
+  #c-nexts .tip::after { content: ""; position: absolute; left: 10px; bottom: -4px; width: 8px; height: 8px; background: #fff;
+                         transform: rotate(45deg); }
   #c-nexts .st { color: var(--gold); margin-right: 8px; letter-spacing: 1px; }
   #c-nexts .new { position: absolute; top: -8px; right: -8px; background: #dc3b2a; color: #fff; font-size: 11px;
                  font-weight: 900; letter-spacing: .5px; padding: 2px 6px; border-radius: 3px; }
@@ -650,7 +655,8 @@
       if (!nx) continue;
       const b = document.createElement("button");
       b.className = "btn";
-      b.innerHTML = `<span class="st">${stars(d)}</span>level ${nx.no} →` + (best[nx.id] == null ? '<span class="new">NEW</span>' : "");
+      const tip = ["더쉽게", "쉽게", "이대로", "더어렵게", "더더어렵게"][d - diff(cur.level) + 2];   // 방금 깬 레벨과의 난이도 차이
+      b.innerHTML = `<span class="tip">${tip}</span><span class="st">${stars(d)}</span>level ${nx.no} →` + (best[nx.id] == null ? '<span class="new">NEW</span>' : "");
       b.onclick = () => startLevel(nx.id);
       box.appendChild(b);
     }
