@@ -25,7 +25,7 @@
   } catch {}
 
   const title = MiniHub.siteTitle || "미니게임";
-  document.title = `랭킹 · ${title}`;
+  document.title = title;
   $("brand").textContent = title;
   if (MiniHub.mode === "local")
     $("banners").insertAdjacentHTML("beforeend", `<div class="banner">로컬 테스트 모드 — 점수가 이 브라우저에만 저장됩니다</div>`);
