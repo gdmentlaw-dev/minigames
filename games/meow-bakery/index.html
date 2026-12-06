@@ -1,630 +1,117 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f5e8ca">
-  <title>Meow Bakery</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+  <title>Meow Bakery 3D</title>
+  <meta name="description" content="구름 위 빵집에서 재료를 모으고, 굽고, 고양이 손님에게 파는 3D 게임">
   <script src="../../shared/minihub-theme.js"></script>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E%E2%98%81%EF%B8%8F%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="./style.css">
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three.module.js" } }
+  </script>
 </head>
 <body>
-  <main class="game-shell">
-    <header class="bakery-sign">
-      <div class="sign-roof" aria-hidden="true"></div>
-      <p class="sign-kicker">MEOW BAKERY</p>
-      <h1>Butter Late Than Never</h1>
-      <div class="sign-lights" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-    </header>
+  <div id="app">
+    <canvas id="scene" aria-label="3D 게임 화면"></canvas>
 
-    <section class="game-toolbar" aria-label="가게 경제 정보">
-      <div class="game-balances">
-        <p>지갑 잔액 <strong id="wallet-balance">0</strong><span class="currency-name"></span></p>
-        <p>누적 매출 <strong id="lifetime-revenue">0</strong><span class="currency-name"></span></p>
-      </div>
-      <div class="game-toolbar-actions" id="game-toolbar-actions">
-        <button type="button" class="small-game-button" id="restart-game-button">처음부터 다시 시작</button>
-        <button type="button" class="small-game-button game-exit-button" id="game-exit-button">게임 종료</button>
-      </div>
-    </section>
-    <p class="stage1-recommend-notice" id="stage1-recommend-notice" hidden>츄르가 부족해요. 재료를 모으러 가요.</p>
-    <p class="game-feedback" id="game-feedback" role="status" aria-live="polite"></p>
-
-    <nav class="stage-nav" id="stage-nav" aria-label="단계 이동">
-      <button type="button" class="stage-nav-button" data-stage="store"><span class="store-nav-mark" aria-hidden="true"></span> 매장</button>
-      <button type="button" class="stage-nav-button" data-stage="stage1" aria-describedby="stage1-recommend-notice"><span>1</span> 재료 받기 <small class="stage-recommend-label" hidden>추천</small></button>
-      <button type="button" class="stage-nav-button" data-stage="stage2"><span>2</span> 재료 사기</button>
-      <button type="button" class="stage-nav-button" data-stage="stage3"><span>3</span> 굽기</button>
-    </nav>
-
-    <section class="screen start-screen" id="start-screen" aria-labelledby="game-title">
-      <div class="pixel-cat cat-on-start" aria-hidden="true">
-        <span class="cat-hat"></span><span class="cat-ear left"></span><span class="cat-ear right"></span>
-        <span class="cat-face"></span><span class="cat-eye left"></span><span class="cat-eye right"></span>
-        <span class="cat-nose"></span><span class="cat-whiskers"></span><span class="cat-apron"></span>
-      </div>
-      <p class="eyebrow">1단계 · 재료 받기</p>
-      <h2 id="game-title">재료를 모아 주세요</h2>
-      <p class="intro">30초 동안 바구니를 움직여 베이킹 재료를 받아요.<br>떨어지는 방해물을 조심하세요.</p>
-      <p class="controls-hint">모은 재료는 매장으로 이동해도 바구니에 남아요.</p>
-      <div class="ingredient-preview" aria-label="우유, 달걀, 버터, 설탕, 소금, 초코파우더, 딸기, 초코칩, 생크림">
-        <span>우유</span><span>달걀</span><span>버터</span><span>설탕</span><span>소금</span>
-        <span>초코파우더</span><span>딸기</span><span>초코칩</span><span>생크림</span>
-      </div>
-      <p class="controls-hint">마우스 · 터치로 바구니 이동 / 키보드 방향키</p>
-      <button class="button button-primary" id="start-button" type="button">재료 받기 시작</button>
-    </section>
-
-    <section class="screen play-screen" id="play-screen" aria-label="재료 받기">
-      <div class="play-topbar">
-        <div class="step-badge"><span>1</span> 재료 받기</div>
-        <div class="timer-box"><span class="timer-label">남은 시간</span><strong id="timer">30</strong><span>초</span></div>
-        <button class="button button-primary play-take-away" id="take-away-button" type="button">재료 가져가기</button>
-        <button class="button button-primary play-retry" id="play-retry-button" type="button">다시 시도</button>
-      </div>
-      <div class="play-layout">
-        <div class="canvas-wrap">
-          <canvas id="bakery-canvas" width="640" height="420" aria-label="하늘에서 떨어지는 재료를 바구니로 받는 게임"></canvas>
-          <div class="catch-feedback" id="catch-feedback" aria-live="polite"></div>
-          <div class="touch-controls" aria-label="바구니 이동">
-            <button type="button" class="move-button" data-direction="-1" aria-label="왼쪽으로 이동">왼쪽</button>
-            <span>바구니 이동</span>
-            <button type="button" class="move-button" data-direction="1" aria-label="오른쪽으로 이동">오른쪽</button>
+    <!-- 매장 화면 -->
+    <div id="storeUI" hidden>
+      <div id="topbar">
+        <div class="left">
+          <div class="wallet-row">
+            <div id="wallet" class="pill">츄르 <b id="walletNum">0</b></div>
+            <button id="helpBtn" class="pill-btn help" type="button">튜토리얼</button>
+          </div>
+          <div class="open-row">
+            <button id="openBtn" class="pill-btn" type="button">영업 시작</button>
+            <button id="closeBtn" class="pill-btn" type="button" disabled>영업 종료</button>
           </div>
         </div>
-        <aside class="pantry" aria-labelledby="pantry-title">
-          <div class="pantry-heading">
-            <span class="pantry-icon" aria-hidden="true"></span>
-            <div><p class="eyebrow">오늘의 준비</p><h2 id="pantry-title">재료 바구니</h2></div>
-          </div>
-          <div class="pantry-count-headings" aria-hidden="true"><span>재료</span><span>공용</span><span>이번 판</span></div>
-          <ul class="ingredient-list" id="ingredient-list"></ul>
-          <div class="pantry-totals">
-            <p class="pantry-total">공용 합계 <strong id="shared-total">0</strong></p>
-            <p class="pantry-total">이번 판 <strong id="total-count">0</strong></p>
-          </div>
-          <p class="hazard-note"><span aria-hidden="true">!</span> 똥을 받으면 이번 판 재료를 모두 잃어요</p>
-        </aside>
+        <div class="round-btns">
+          <button id="gatherBtn" class="round" type="button">재료<br>모으기</button>
+          <button id="shopBtn" class="round" type="button">재료<br>사기</button>
+          <button id="salesBtn" class="round" type="button">오늘<br>매출</button>
+        </div>
+      </div>
+
+      <div id="custLayer"></div>
+
+      <div id="bottom">
+        <div id="tip"></div>
+        <div id="bowl">
+          <div id="bowlIcons"></div>
+          <button id="bakeBtn" class="bake" type="button" hidden></button>
+          <button id="clearBtn" class="mini" type="button">비우기</button>
+          <div id="bowlMsg"></div>
+        </div>
+        <div id="goods"></div>
+        <div id="shelf"></div>
+      </div>
+    </div>
+
+    <!-- 재료 모으기 화면 -->
+    <div id="hud" hidden>
+      <div id="timer" aria-live="off">30</div>
+      <div id="chips"></div>
+    </div>
+    <div id="countdown" hidden></div>
+
+    <section id="gatherResult" class="card-wrap" hidden>
+      <div class="card">
+        <p class="eyebrow">재료 모으기 끝!</p>
+        <h2>모은 재료 <span id="gTotal">0</span>개</h2>
+        <ul id="gList" class="grid-list"></ul>
+        <p id="gPoop" class="how"></p>
+        <p class="how">모은 재료는 매장 선반에 들어갔어요.</p>
+        <div class="btn-row">
+          <button id="gAgainBtn" class="btn ghost" type="button">한 번 더</button>
+          <button id="gBackBtn" class="btn" type="button">매장으로</button>
+        </div>
       </div>
     </section>
 
-    <section class="screen stage2-screen" id="stage2-screen" aria-label="재료 사기">
-      <div id="stage2-root"></div>
+    <!-- 시작 카드 -->
+    <div id="loading" role="status">고양이들이 빵 굽는 중…</div>
+    <section id="start" class="card-wrap" hidden>
+      <canvas id="skyfx" aria-hidden="true"></canvas>
+      <div class="card">
+        <p class="eyebrow">구름 위 빵집</p>
+        <h1>Meow Bakery <span>3D</span></h1>
+        <ol class="steps">
+          <li><b>재료 모으기</b>로 하늘에서 떨어지는 재료를 받아요</li>
+          <li><b>영업 시작</b>을 누르면 고양이 손님이 줄을 서요</li>
+          <li>말풍선을 누르면 파티시에가 <b>오븐에 구워요</b></li>
+          <li>빵을 팔아 번 <b>츄르값</b>으로 모자란 재료를 <b>구매</b>할 수 있어요</li>
+          <li>구운 메뉴를 손님에게 건네면 <b>츄르값</b>을 벌어요</li>
+        </ol>
+        <p class="how">오래 기다린 손님은 화가 나서 떠나고, 메뉴 가격만큼 매출이 깎여요.</p>
+        <button id="startBtn" class="btn" type="button">시작하기</button>
+      </div>
     </section>
 
-    <section class="screen stage3-screen" id="stage3-screen" aria-label="굽기">
-      <div id="stage3-root"></div>
+    <!-- 사기 / 매출 / 영업 결과 -->
+    <section id="panel" class="card-wrap" hidden>
+      <div class="card wide">
+        <div id="panelBody"></div>
+        <button id="panelClose" class="btn" type="button">닫기</button>
+      </div>
     </section>
 
-    <section class="screen store-screen is-visible" id="store-screen" aria-label="매장">
-      <div id="store-root"></div>
+    <section id="nogl" class="card-wrap" hidden>
+      <div class="card">
+        <h2>3D를 표시할 수 없어요</h2>
+        <p class="desc">이 기기나 브라우저에서는 3D(WebGL)를 쓸 수 없는 것 같아요.<br>다른 브라우저(Chrome, Safari 최신 버전)로 열어 보세요.</p>
+      </div>
     </section>
 
-    <section class="screen result-screen" id="result-screen" aria-labelledby="result-title">
-      <p class="eyebrow">1단계 완료</p>
-      <h2 id="result-title">이번에 가져간 재료</h2>
-      <p class="result-total"><strong id="result-total">0</strong><span>개</span></p>
-      <ul class="result-list" id="result-list"></ul>
-      <p class="score-message" id="score-message" aria-live="polite"></p>
-      <button class="button button-primary" id="retry-button" type="button">다시 받기</button>
-    </section>
+    <div id="toast" role="status" hidden></div>
+    <div id="wipe" hidden></div>
+  </div>
 
-    <section class="screen exit-result-screen" id="exit-result-screen" aria-labelledby="exit-result-title">
-      <p class="eyebrow">게임 종료</p>
-      <h2 id="exit-result-title">누적 매출 기록</h2>
-      <p class="exit-score-result" id="exit-score-result" role="status" aria-live="polite"></p>
-      <button class="button button-primary" id="continue-game-button" type="button">이어서 하기</button>
-    </section>
-
-    <footer class="bakery-footer"><span>FRESH FROM THE OVEN</span><span class="footer-star" aria-hidden="true">✦</span><span>MADE WITH CARE</span></footer>
-  </main>
-
-  <script>window.MeowBakeryConfig = Object.freeze({ CURRENCY_NAME: "츄르" });</script>
   <script src="../../shared/minihub-sdk.js"></script>
-  <script src="./stages/stage1.js"></script>
-  <script src="./stages/stage2.js"></script>
-  <script src="./stages/stage3.js"></script>
-  <script src="./stages/store.js"></script>
-  <script>
-    "use strict";
-
-    const GAME_ID = "meow-bakery";
-    const CURRENCY_NAME = window.MeowBakeryConfig.CURRENCY_NAME;
-    const INGREDIENTS = [
-      { id: "milk", name: "우유", english: "Milk", color: "#b9e8ed" },
-      { id: "egg", name: "달걀", english: "Egg", color: "#f8df9b" },
-      { id: "butter", name: "버터", english: "Butter", color: "#ffd15a" },
-      { id: "sugar", name: "설탕", english: "Sugar", color: "#fff3d4" },
-      { id: "salt", name: "소금", english: "Salt", color: "#dce8f1" },
-      { id: "cocoa", name: "초코파우더", english: "Choco", color: "#8a563e" },
-      { id: "strawberry", name: "딸기", english: "Strawberry", color: "#f16d75" },
-      { id: "chocolate", name: "초코칩", english: "Chips", color: "#68433c" },
-      { id: "cream", name: "생크림", english: "Cream", color: "#fff7e7" }
-    ];
-
-    const screens = {
-      start: document.getElementById("start-screen"),
-      play: document.getElementById("play-screen"),
-      stage2: document.getElementById("stage2-screen"),
-      stage3: document.getElementById("stage3-screen"),
-      store: document.getElementById("store-screen"),
-      result: document.getElementById("result-screen"),
-      exitResult: document.getElementById("exit-result-screen")
-    };
-    const canvas = document.getElementById("bakery-canvas");
-    const ingredientList = document.getElementById("ingredient-list");
-    const resultList = document.getElementById("result-list");
-    const stageNav = document.getElementById("stage-nav");
-    const toolbarActions = document.getElementById("game-toolbar-actions");
-    const stage1Tab = document.querySelector('.stage-nav-button[data-stage="stage1"]');
-    const stage1RecommendLabel = stage1Tab.querySelector(".stage-recommend-label");
-    const gameFeedback = document.getElementById("game-feedback");
-    const stage1RecommendNotice = document.getElementById("stage1-recommend-notice");
-    const exitScoreResult = document.getElementById("exit-score-result");
-    const cheapestIngredientBundle = window.MeowStages.ingredientShop.cheapestPrice;
-    let activeStage = null;
-    let activeStageId = null;
-    let currentInventory = emptyInventory();
-    let bakedGoods = emptyBakedGoods();
-    let wallet = 0;
-    let lifetimeRevenue = 0;
-    let storageReady = false;
-    let appReady = false;
-    let isResetting = false;
-    let isSubmittingScore = false;
-    let cleanLegacyStageFlag = false;
-    let exitReturnStage = "store";
-    let exitReturnToStageOneIntro = false;
-
-    function emptyInventory() {
-      return Object.fromEntries(INGREDIENTS.map(item => [item.id, 0]));
-    }
-
-    function emptyBakedGoods() {
-      return {
-        butterCookie: { perfect: 0, normal: 0 },
-        chocolateCookie: { perfect: 0, normal: 0 },
-        madeleine: { perfect: 0, normal: 0 },
-        strawberryCake: { perfect: 0, normal: 0 },
-        sourdough: { perfect: 0, normal: 0 }
-      };
-    }
-
-    function cleanCount(value) {
-      return Number.isSafeInteger(value) && value >= 0 ? value : 0;
-    }
-
-    function cleanInventory(value) {
-      return Object.fromEntries(INGREDIENTS.map(item => [
-        item.id,
-        cleanCount(value && value[item.id])
-      ]));
-    }
-
-    function cleanBakedGoods(value) {
-      const empty = emptyBakedGoods();
-      return Object.fromEntries(Object.keys(empty).map(id => {
-        const item = value && value[id];
-        if (typeof item === "number") {
-          return [id, { perfect: 0, normal: cleanCount(item) }];
-        }
-        return [id, {
-          perfect: cleanCount(item && item.perfect),
-          normal: cleanCount(item && item.normal)
-        }];
-      }));
-    }
-
-    function restoreGameState(value) {
-      if (!value || typeof value !== "object" || Array.isArray(value) || value.version !== 1) return false;
-      wallet = cleanCount(value.wallet);
-      lifetimeRevenue = cleanCount(value.lifetimeRevenue);
-      currentInventory = cleanInventory(value.inventory);
-      bakedGoods = cleanBakedGoods(value.bakedGoods);
-      return true;
-    }
-
-    function gameStateSnapshot() {
-      return {
-        version: 1,
-        wallet,
-        lifetimeRevenue,
-        inventory: cleanInventory(currentInventory),
-        bakedGoods: cleanBakedGoods(bakedGoods)
-      };
-    }
-
-    function setGameFeedback(message, isError = false) {
-      gameFeedback.textContent = message;
-      gameFeedback.classList.toggle("is-error", isError);
-    }
-
-    function formatMoney(value) {
-      return cleanCount(value).toLocaleString("ko-KR");
-    }
-
-    function formatCurrency(value) {
-      return `${formatMoney(value)} ${CURRENCY_NAME}`;
-    }
-
-    function updateEconomyUi() {
-      document.getElementById("wallet-balance").textContent = formatMoney(wallet);
-      document.getElementById("lifetime-revenue").textContent = formatMoney(lifetimeRevenue);
-      document.querySelectorAll(".currency-name").forEach(element => {
-        element.textContent = CURRENCY_NAME;
-      });
-      const recommend = wallet < cheapestIngredientBundle;
-      stage1Tab.classList.toggle("is-recommended", recommend);
-      stage1Tab.setAttribute("aria-disabled", "false");
-      stage1Tab.disabled = false;
-      stage1RecommendLabel.hidden = !recommend;
-      stage1RecommendNotice.hidden = !recommend;
-    }
-
-    async function saveGameState() {
-      if (!appReady || !storageReady || isResetting) return false;
-      try {
-        const saved = await MiniHub.save(gameStateSnapshot());
-        if (!saved) throw new Error("MiniHub.save가 저장 실패를 반환했습니다.");
-        if (gameFeedback.dataset.kind === "save-error") {
-          gameFeedback.dataset.kind = "";
-          setGameFeedback("");
-        }
-        return true;
-      } catch (error) {
-        console.error("Meow Bakery 진행 상황을 저장하지 못했습니다.", error);
-        gameFeedback.dataset.kind = "save-error";
-        setGameFeedback("진행 상황을 저장하지 못했어요. 로그인과 연결 상태를 확인해 주세요.", true);
-        return false;
-      }
-    }
-
-    function showScreen(name) {
-      Object.entries(screens).forEach(([key, screen]) => {
-        screen.classList.toggle("is-visible", key === name);
-      });
-    }
-
-    function totalIngredients(inventory) {
-      return INGREDIENTS.reduce((total, item) => total + inventory[item.id], 0);
-    }
-
-    function handleInventoryChange(inventory) {
-      currentInventory = cleanInventory(inventory);
-      void saveGameState();
-    }
-
-    function handleBakedGoodsChange(goods) {
-      bakedGoods = cleanBakedGoods(goods);
-      void saveGameState();
-    }
-
-    function stopActiveStage() {
-      const stage = activeStage;
-      activeStage = null;
-      if (stage) stage.stop();
-    }
-
-    function renderInventory(list, inventory, roundInventory = null) {
-      list.replaceChildren();
-      INGREDIENTS.forEach(item => {
-        const row = document.createElement("li");
-        const name = document.createElement("span");
-        const swatch = document.createElement("i");
-        row.className = roundInventory ? "ingredient-row pantry-inventory-row" : "ingredient-row";
-        name.className = "ingredient-name";
-        name.textContent = `${item.name} · ${item.english}`;
-        swatch.className = "ingredient-swatch";
-        swatch.style.setProperty("--ingredient-color", item.color);
-        swatch.setAttribute("aria-hidden", "true");
-        if (roundInventory) {
-          const sharedCount = document.createElement("strong");
-          const roundCount = document.createElement("strong");
-          sharedCount.className = "shared-count";
-          roundCount.className = "round-count";
-          sharedCount.textContent = String(inventory[item.id] || 0);
-          roundCount.textContent = String(roundInventory[item.id] || 0);
-          row.append(swatch, name, sharedCount, roundCount);
-        } else {
-          const count = document.createElement("strong");
-          count.textContent = String(inventory[item.id] || 0);
-          row.append(swatch, name, count);
-        }
-        list.append(row);
-      });
-    }
-
-    function inventoriesMatch(left, right) {
-      return INGREDIENTS.every(item => (left[item.id] || 0) === (right[item.id] || 0));
-    }
-
-    let lastCatchMessage = "";
-    let pantryRendered = false;
-    function updatePantry(sharedInventory, roundInventory, secondsLeft, catchMessage) {
-      const sharedChanged = !inventoriesMatch(currentInventory, sharedInventory);
-      currentInventory = { ...sharedInventory };
-      if (!pantryRendered || sharedChanged || lastCatchMessage !== catchMessage) {
-        renderInventory(ingredientList, currentInventory, roundInventory);
-        pantryRendered = true;
-      }
-      document.getElementById("shared-total").textContent = String(totalIngredients(currentInventory));
-      document.getElementById("total-count").textContent = String(totalIngredients(roundInventory));
-      document.getElementById("timer").textContent = String(Math.ceil(secondsLeft));
-      const feedback = document.getElementById("catch-feedback");
-      if (lastCatchMessage !== catchMessage) {
-        feedback.textContent = catchMessage;
-        feedback.classList.toggle("is-visible", Boolean(catchMessage));
-        lastCatchMessage = catchMessage;
-      } else if (!sharedChanged) {
-        INGREDIENTS.forEach(item => {
-          const row = ingredientList.querySelector(`.ingredient-row:nth-child(${INGREDIENTS.indexOf(item) + 1})`);
-          if (row) row.querySelector(".round-count").textContent = String(roundInventory[item.id] || 0);
-        });
-      }
-    }
-
-    function finishRound(sharedInventory, transferred, reason) {
-      currentInventory = cleanInventory(sharedInventory);
-      updateEconomyUi();
-      void saveGameState();
-      if (reason === "navigate") return;
-      document.getElementById("result-total").textContent = String(totalIngredients(transferred));
-      renderInventory(resultList, transferred);
-      showScreen("result");
-      document.getElementById("score-message").textContent = "";
-    }
-
-    function setActiveNav(stageId) {
-      document.querySelectorAll(".stage-nav-button").forEach(button => {
-        button.classList.toggle("is-active", button.dataset.stage === stageId);
-      });
-    }
-
-    function startStage(stageId) {
-      stopActiveStage();
-      activeStageId = stageId;
-      setActiveNav(stageId);
-      const stage = window.MeowStages[stageId];
-      if (!stage) throw new Error(`Unknown game stage: ${stageId}`);
-
-      if (stageId === "stage1") {
-        void saveGameState();
-        pantryRendered = false;
-        showScreen("play");
-        activeStage = stage.start({
-          canvas,
-          inventory: currentInventory,
-          onInventoryChange: handleInventoryChange,
-          onUpdate: updatePantry,
-          onComplete: (inventory, transferred, reason) => {
-            activeStage = null;
-            finishRound(inventory, transferred, reason);
-          }
-        });
-        return;
-      }
-
-      if (stageId === "stage2") {
-        showScreen("stage2");
-        activeStage = stage.start({
-          root: document.getElementById("stage2-root"),
-          inventory: currentInventory,
-          wallet,
-          onShopPurchase: purchase => {
-            currentInventory = cleanInventory(purchase.inventory);
-            wallet = cleanCount(purchase.wallet);
-            updateEconomyUi();
-            void saveGameState();
-          }
-        });
-        return;
-      }
-
-      if (stageId === "stage3") {
-        showScreen("stage3");
-        activeStage = stage.start({
-          root: document.getElementById("stage3-root"),
-          inventory: currentInventory,
-          bakedGoods,
-          onInventoryChange: handleInventoryChange,
-          onBakedGoodsChange: handleBakedGoodsChange,
-          navigate: nextStage => startStage(nextStage),
-        });
-        return;
-      }
-
-      if (stageId === "store") {
-        showScreen("store");
-        activeStage = stage.start({
-          root: document.getElementById("store-root"),
-          bakedGoods,
-          onBakedGoodsChange: handleBakedGoodsChange,
-          onRevenueEarned: amount => {
-            const earned = cleanCount(amount);
-            wallet += earned;
-            lifetimeRevenue += earned;
-            updateEconomyUi();
-            void saveGameState();
-          },
-          onSaleFinished: () => { void saveGameState(); },
-          navigate: nextStage => {
-            if (nextStage === "stage1") {
-              openStageOneIntro();
-            } else {
-              startStage(nextStage);
-            }
-          }
-        });
-        return;
-      }
-
-      throw new Error(`Unsupported game stage: ${stageId}`);
-    }
-
-    function openStageOneIntro() {
-      stopActiveStage();
-      activeStageId = "stage1";
-      setActiveNav("stage1");
-      showScreen("start");
-    }
-
-    function restartStageOne() {
-      if (activeStage && activeStage.discard) {
-        activeStage.discard();
-        activeStage = null;
-      }
-      startStage("stage1");
-    }
-
-    async function handleGameExit() {
-      if (!appReady || isSubmittingScore) return;
-      if (!window.confirm("종료하고 점수를 올릴까요?")) return;
-
-      isSubmittingScore = true;
-      exitReturnStage = activeStageId || "store";
-      exitReturnToStageOneIntro = exitReturnStage === "stage1";
-      stopActiveStage();
-      showScreen("exitResult");
-      stageNav.hidden = true;
-      toolbarActions.hidden = true;
-      exitScoreResult.textContent = "누적 매출 점수를 제출하고 있어요.";
-      await saveGameState();
-
-      try {
-        const result = await MiniHub.submitScore(lifetimeRevenue);
-        if (!result) throw new Error("MiniHub.submitScore가 점수 저장 실패를 반환했습니다.");
-        exitScoreResult.textContent = `누적 매출 ${formatCurrency(lifetimeRevenue)}을 랭킹에 올렸어요.`;
-      } catch (error) {
-        console.error("Meow Bakery 누적 매출 점수를 제출하지 못했습니다.", error);
-        exitScoreResult.textContent = `누적 매출 ${formatCurrency(lifetimeRevenue)}을 랭킹에 올리지 못했어요. 연결 상태를 확인해 주세요.`;
-      } finally {
-        isSubmittingScore = false;
-      }
-    }
-
-    function continueGame() {
-      stageNav.hidden = false;
-      toolbarActions.hidden = false;
-      if (exitReturnToStageOneIntro) {
-        openStageOneIntro();
-      } else {
-        startStage(exitReturnStage || "store");
-      }
-    }
-
-    async function restartFromBeginning() {
-      if (isResetting) return;
-      if (!window.confirm("처음부터 다시 시작하면 저장된 진행 데이터가 삭제됩니다. 계속할까요?")) return;
-
-      isResetting = true;
-      const resumeStage = activeStageId || "store";
-      const resumeToStageOneIntro = resumeStage === "stage1";
-      stopActiveStage();
-
-      try {
-        if (!storageReady) throw new Error("MiniHub 저장소에 연결되어 있지 않습니다.");
-        const cleared = await MiniHub.save(null);
-        if (!cleared) throw new Error("MiniHub.save(null)이 삭제 실패를 반환했습니다.");
-
-        window.MeowStages.store.reset();
-        wallet = 0;
-        lifetimeRevenue = 0;
-        currentInventory = emptyInventory();
-        bakedGoods = emptyBakedGoods();
-        activeStageId = null;
-        gameFeedback.dataset.kind = "";
-        setGameFeedback("");
-        updateEconomyUi();
-        startStage("store");
-      } catch (error) {
-        console.error("Meow Bakery 저장 데이터를 초기화하지 못했습니다.", error);
-        gameFeedback.dataset.kind = "reset-error";
-        setGameFeedback("저장 데이터를 삭제하지 못해 처음부터 다시 시작하지 않았어요.", true);
-        if (resumeToStageOneIntro) {
-          activeStageId = "stage1";
-          setActiveNav("stage1");
-          showScreen("start");
-        } else {
-          startStage(resumeStage);
-        }
-      } finally {
-        isResetting = false;
-      }
-    }
-
-    document.getElementById("start-button").addEventListener("click", () => startStage("stage1"));
-    document.getElementById("retry-button").addEventListener("click", restartStageOne);
-    document.getElementById("play-retry-button").addEventListener("click", restartStageOne);
-    document.getElementById("take-away-button").addEventListener("click", () => {
-      if (activeStage && activeStage.takeAway) activeStage.takeAway();
-    });
-    document.getElementById("game-exit-button").addEventListener("click", handleGameExit);
-    document.getElementById("restart-game-button").addEventListener("click", restartFromBeginning);
-    document.getElementById("continue-game-button").addEventListener("click", continueGame);
-
-    document.querySelectorAll(".stage-nav-button").forEach(button => {
-      button.addEventListener("click", () => {
-        if (!appReady) return;
-        if (button.dataset.stage === "stage1") {
-          openStageOneIntro();
-        } else {
-          startStage(button.dataset.stage);
-        }
-      });
-    });
-
-    document.querySelectorAll(".move-button").forEach(button => {
-      const direction = Number(button.dataset.direction);
-      button.addEventListener("pointerdown", event => {
-        event.preventDefault();
-        if (activeStage) activeStage.setDirection(direction);
-        button.setPointerCapture(event.pointerId);
-      });
-      ["pointerup", "pointercancel", "lostpointercapture"].forEach(eventName => {
-        button.addEventListener(eventName, () => {
-          if (activeStage) activeStage.setDirection(0);
-        });
-      });
-    });
-
-    window.addEventListener("pagehide", () => {
-      stopActiveStage();
-      void saveGameState();
-    });
-
-    async function bootGame() {
-      document.getElementById("store-root").textContent = "게임을 불러오는 중이에요.";
-      stageNav.querySelectorAll("button").forEach(button => { button.disabled = true; });
-      document.getElementById("restart-game-button").disabled = true;
-      document.getElementById("game-exit-button").disabled = true;
-      try {
-        const player = await MiniHub.init(GAME_ID);
-        if (!player || !player.id || player.id === "offline") {
-          setGameFeedback("로그인 연결이 없어 진행 저장과 랭킹 제출을 사용할 수 없습니다.", true);
-        } else {
-          storageReady = true;
-          const saved = await MiniHub.load();
-          if (saved !== null && !restoreGameState(saved)) {
-            setGameFeedback("저장 데이터 형식을 읽지 못해 새 게임으로 시작합니다.", true);
-          } else if (saved && Object.prototype.hasOwnProperty.call(saved, "hasPlayedStage1")) {
-            cleanLegacyStageFlag = true;
-          }
-        }
-      } catch (error) {
-        console.error("Meow Bakery 저장 데이터를 불러오지 못했습니다.", error);
-        setGameFeedback("저장 서버에 연결하지 못해 이번 접속은 자동 저장되지 않습니다.", true);
-      }
-
-      appReady = true;
-      stageNav.querySelectorAll("button").forEach(button => { button.disabled = false; });
-      document.getElementById("restart-game-button").disabled = false;
-      document.getElementById("game-exit-button").disabled = false;
-      updateEconomyUi();
-      if (cleanLegacyStageFlag) void saveGameState();
-      startStage("store");
-    }
-
-    void bootGame();
-  </script>
+  <script src="./vendor/gsap.min.js"></script>
+  <script type="module" src="./src/main.js"></script>
 </body>
 </html>

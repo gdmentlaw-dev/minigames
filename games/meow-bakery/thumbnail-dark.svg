@@ -1,26 +1,36 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" shape-rendering="crispEdges">
-  <rect width="256" height="256" fill="#232a5c"/>
-  <rect y="176" width="256" height="80" fill="#4a3a45"/>
-  <rect x="61" y="58" width="134" height="110" fill="#694536"/>
-  <rect x="70" y="67" width="116" height="92" fill="#e5aa6b"/>
-  <rect x="79" y="36" width="44" height="51" fill="#694536"/>
-  <rect x="133" y="36" width="44" height="51" fill="#694536"/>
-  <rect x="88" y="49" width="25" height="27" fill="#e5aa6b"/>
-  <rect x="142" y="49" width="25" height="27" fill="#e5aa6b"/>
-  <rect x="101" y="103" width="10" height="17" fill="#49352f"/>
-  <rect x="145" y="103" width="10" height="17" fill="#49352f"/>
-  <rect x="122" y="127" width="13" height="9" fill="#c75d68"/>
-  <rect x="86" y="145" width="85" height="10" fill="#694536"/>
-  <rect x="94" y="22" width="89" height="19" fill="#694536"/>
-  <rect x="103" y="28" width="71" height="12" fill="#fff6e2"/>
-  <rect x="82" y="40" width="116" height="14" fill="#694536"/>
-  <rect x="90" y="44" width="99" height="7" fill="#fff6e2"/>
-  <rect x="44" y="183" width="168" height="17" fill="#694536"/>
-  <rect x="54" y="200" width="148" height="37" fill="#d18b51"/>
-  <rect x="65" y="207" width="126" height="22" fill="#8b583e"/>
-  <rect x="85" y="207" width="11" height="22" fill="#d18b51"/>
-  <rect x="120" y="207" width="11" height="22" fill="#d18b51"/>
-  <rect x="155" y="207" width="11" height="22" fill="#d18b51"/>
-  <rect y="241" width="256" height="15" fill="#8d5943"/>
-  <g fill="#fff6e2"><rect x="24" y="30" width="6" height="6"/><rect x="214" y="22" width="6" height="6"/><rect x="226" y="70" width="4" height="4"/><rect x="30" y="92" width="4" height="4"/><rect x="206" y="120" width="4" height="4"/></g>
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b3170"/><stop offset="1" stop-color="#4a3a6b"/></linearGradient></defs>
+  <rect width="256" height="256" fill="url(#bg)"/>
+  <g fill="#5a5f9a" opacity="0.55"><ellipse cx="50" cy="214" rx="56" ry="26"/><ellipse cx="96" cy="226" rx="52" ry="26"/><ellipse cx="206" cy="220" rx="58" ry="28"/><ellipse cx="22" cy="60" rx="30" ry="14"/><ellipse cx="236" cy="52" rx="32" ry="14"/></g>
+  <!-- 몸과 앞치마 -->
+  <ellipse cx="128" cy="250" rx="72" ry="44" fill="#f6a94f"/>
+  <path d="M84 256 C86 214 104 200 128 200 C152 200 170 214 172 256 Z" fill="#fffaf0"/>
+  <path d="M128 244 C112 232 114 220 124 222 C127 223 128 226 128 226 C128 226 129 223 132 222 C142 220 144 232 128 244 Z" fill="#ff7fa6"/>
+  <!-- 귀 -->
+  <path d="M52 116 C46 84 56 62 70 56 C86 62 98 76 102 96 Z" fill="#f6a94f"/>
+  <path d="M204 116 C210 84 200 62 186 56 C170 62 158 76 154 96 Z" fill="#f6a94f"/>
+  <path d="M62 104 C60 86 64 74 70 70 C78 74 86 82 88 94 Z" fill="#ffb3c4"/>
+  <path d="M194 104 C196 86 192 74 186 70 C178 74 170 82 168 94 Z" fill="#ffb3c4"/>
+  <!-- 얼굴 -->
+  <ellipse cx="128" cy="142" rx="78" ry="64" fill="#f6a94f"/>
+  <!-- 치즈 무늬 -->
+  <g stroke="#d9822b" stroke-width="7" stroke-linecap="round" fill="none"><path d="M112 98 L114 112"/><path d="M128 94 L128 110"/><path d="M144 98 L142 112"/></g>
+  <ellipse cx="128" cy="160" rx="38" ry="28" fill="#ffe6bf"/>
+  <!-- 눈: 웃는 눈 -->
+  <g stroke="#5b3a29" stroke-width="7" stroke-linecap="round" fill="none"><path d="M82 138 Q92 126 102 138"/><path d="M154 138 Q164 126 174 138"/></g>
+  <!-- 볼터치 -->
+  <ellipse cx="78" cy="158" rx="13" ry="8" fill="#ff9fb5" opacity="0.8"/><ellipse cx="178" cy="158" rx="13" ry="8" fill="#ff9fb5" opacity="0.8"/>
+  <!-- 코와 입 -->
+  <path d="M121 150 Q128 146 135 150 Q132 158 128 159 Q124 158 121 150 Z" fill="#ff6f8f"/>
+  <path d="M128 159 L128 164" stroke="#5b3a29" stroke-width="4" stroke-linecap="round"/>
+  <path d="M112 166 Q120 178 128 166 Q136 178 144 166" stroke="#5b3a29" stroke-width="5" stroke-linecap="round" fill="none"/>
+  <!-- 수염 -->
+  <g stroke="#a9632a" stroke-width="3" stroke-linecap="round"><path d="M70 150 L46 144"/><path d="M70 160 L44 164"/><path d="M186 150 L210 144"/><path d="M186 160 L212 164"/></g>
+  <!-- 요리사 모자 -->
+  <g fill="#ffffff" stroke="#e8dccb" stroke-width="3">
+    <circle cx="94" cy="58" r="24"/><circle cx="162" cy="58" r="24"/><circle cx="128" cy="42" r="29"/>
+    <rect x="86" y="62" width="84" height="34" rx="9"/>
+  </g>
+  <rect x="86" y="82" width="84" height="12" rx="6" fill="#ffb3c4"/>
+  <circle cx="128" cy="42" r="26" fill="#ffffff"/><circle cx="96" cy="58" r="21" fill="#ffffff"/><circle cx="160" cy="58" r="21" fill="#ffffff"/>
 </svg>

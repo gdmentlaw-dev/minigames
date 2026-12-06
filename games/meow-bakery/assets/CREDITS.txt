@@ -1,1 +1,5 @@
-Free Pixel foods by ghostpixxells (itch.io) - CC0
+Jua (Google Fonts) - SIL OFL 1.1   (assets/fonts/Jua-subset.woff, Jua-OFL.txt)
+Pacifico (Google Fonts) - SIL OFL 1.1   (assets/fonts/Pacifico-subset.woff, Pacifico-OFL.txt)
+Single Day (Google Fonts) - SIL OFL 1.1   (assets/fonts/SingleDay-subset.woff, SingleDay-OFL.txt)
+three.js - MIT, GSAP - 무료 표준 라이선스 (vendor/)
+고양이, 음식, 재료, 소품: 모두 three.js 도형으로 직접 만든 3D 모델이에요 (src/cat.js, src/data.js, src/decor.js). 외부 이미지는 쓰지 않아요.
