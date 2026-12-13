@@ -2,6 +2,9 @@
 
 const PARTY_STEP = 500;
 const BALLOON_SPEED_MULTIPLIER = 2.2;
+const BASE_SPAWN_INTERVAL = 745;
+const CLOCK_INTERVAL = 9000;
+const MIN_FLIGHT_TIME = 650;
 
 // 화면의 색·안내와 실제 점수·속도가 항상 같은 규칙을 쓰도록 한 곳에 둔다.
 const BALLOON_RULES = Object.freeze({
@@ -11,15 +14,15 @@ const BALLOON_RULES = Object.freeze({
     Object.freeze({ name: "보라", light: "#bb9afa", dark: "#8560d1", points: 30, speed: 1.25, speedLabel: "빠름" }),
     Object.freeze({ name: "주황", light: "#ffaf8b", dark: "#e67b5d", points: 40, speed: 1.55, speedLabel: "아주 빠름" }),
   ]),
-  gold: Object.freeze({ name: "노랑 별", light: "#ffe394", dark: "#edb441", points: 60, speed: 1.85, speedLabel: "가장 빠름" }),
-  clock: Object.freeze({ name: "민트 시간", light: "#9ae9c8", dark: "#4eb89b", points: 15, speed: 0.9, speedLabel: "조금 느림" }),
+  gold: Object.freeze({ name: "노랑 별", light: "#ffe394", dark: "#edb441", points: 100, speed: 1.85, speedLabel: "가장 빠름" }),
+  clock: Object.freeze({ name: "민트 시간", light: "#9ae9c8", dark: "#4eb89b", points: 15, speed: 0.95, speedLabel: "조금 느림" }),
   bomb: Object.freeze({ name: "감점 폭탄", light: "#9ae9c8", dark: "#4eb89b", points: 0, penalty: 100, speed: 1.1, speedLabel: "수직 상승" }),
 });
 
 function getBalloonSize(points, small = false) {
   const baseWidth = small ? 62 : 76;
   const baseHeight = small ? 77 : 94;
-  // 풍선에 적힌 기본 점수로 크기를 정한다. 10점은 원래 크기, 60점은 약 70%.
+  // 풍선에 적힌 기본 점수로 크기를 정한다. 10점은 원래 크기, 60점 이상은 약 70%.
   // 콤보나 누적 점수로는 크기를 바꾸지 않고, 터치 너비는 최소 44px을 유지한다.
   const pointScale = 1 - Math.min(50, Math.max(0, points - 10)) * 0.006;
   const scale = Math.max(44 / baseWidth, pointScale);
@@ -28,7 +31,7 @@ function getBalloonSize(points, small = false) {
 
 function getBalloonPosition(balloon, dimensions, reducedMotion = false) {
   const { width, height, scale } = getBalloonSize(balloon.profile.points, dimensions.width <= 580);
-  const progress = balloon.age / balloon.lifetime;
+  const progress = balloon.progress;
   const available = Math.max(0, dimensions.width - width - 10);
   let x;
   if (balloon.sideways) {
@@ -49,7 +52,8 @@ function getBalloonPosition(balloon, dimensions, reducedMotion = false) {
 
 // 화면과 분리한 한 판의 규칙. 점수 저장은 game.js에서 공용 SDK로만 한다.
 class BalloonRound {
-  constructor({ random = Math.random, onEvent = () => {} } = {}) {
+  constructor({ dimensions = { width: 800, height: 460 }, random = Math.random, onEvent = () => {} } = {}) {
+    this.dimensions = dimensions;
     this.random = random;
     this.onEvent = onEvent;
     this.phase = "idle";
@@ -61,55 +65,76 @@ class BalloonRound {
     this.maxCombo = 0;
     this.popped = 0;
     this.balloons = new Map();
-    this.spawned = 0;
     this.nextSpawn = 0;
+    this.nextClock = CLOCK_INTERVAL;
     this.nextId = 1;
     this.sinceBomb = 0;
-    this.sinceClock = 0;
   }
 
-  get level() { return 1 + Math.floor(this.elapsed / 15000); }
+  get level() { return 1 + this.hazardTier; }
   get multiplier() { return 1 + Math.floor(this.combo / 5); }
   get hazardTier() { return Math.floor(this.peakScore / PARTY_STEP); }
-  get bombEvery() { return Math.max(3, 9 - this.hazardTier); }
-  get bombSpeedBoost() { return 1 + this.hazardTier * 0.18; }
+  get density() {
+    const { width, height } = this.dimensions;
+    return Math.min(6.4, Math.max(1.6, width * height / 90000));
+  }
+  get spawnInterval() {
+    return Math.max(85, BASE_SPAWN_INTERVAL / (this.density * (1 + this.hazardTier * 0.08)));
+  }
+  // 화면 크기가 달라도 같은 레벨에서는 폭탄이 비슷한 시간 간격으로 나온다.
+  get bombEvery() { return Math.ceil(Math.max(3, 9 - this.hazardTier) * this.density); }
+
+  getLifetime(type, baseLifetime) {
+    const speedBoost = 1 + this.hazardTier * (type === "bomb" ? 0.24 : 0.12);
+    return MIN_FLIGHT_TIME + (baseLifetime - MIN_FLIGHT_TIME) / speedBoost;
+  }
 
   start() {
     if (this.phase !== "idle") return;
     this.phase = "playing";
-    for (let i = 0; i < 4; i++) {
-      const balloon = this.spawn();
-      balloon.age = balloon.lifetime * (0.12 + i * 0.14);
+    const openingCount = Math.round(3.1 * this.density);
+    for (let i = 0; i < openingCount; i++) {
+      this.spawn(0.14 + 0.63 * (i + 0.5) / openingCount);
     }
-    this.nextSpawn = 550;
+    this.nextSpawn = this.spawnInterval;
   }
 
-  spawn(age = 0) {
-    if (this.balloons.size >= 9) return;
-    this.spawned++;
+  spawn(progress = 0) {
+    if (this.balloons.size >= Math.ceil(4 * this.density)) return;
     this.sinceBomb++;
-    this.sinceClock++;
     let type = "normal";
-    if (this.sinceClock >= 7) { type = "clock"; this.sinceClock = 0; }
-    else if (this.sinceBomb >= this.bombEvery) { type = "bomb"; this.sinceBomb = 0; }
-    else if (this.random() < 0.16) type = "gold";
-    let x = 0.09 + this.random() * 0.82;
-    for (let i = 0; i < 8; i++) {
-      if (![...this.balloons.values()].some(b => Math.abs(b.x - x) < 0.17 && Math.abs(b.age - age) < 850)) break;
-      x = 0.09 + this.random() * 0.82;
+    if (this.elapsed >= this.nextClock) {
+      type = "clock";
+      this.nextClock = this.elapsed + CLOCK_INTERVAL;
+    } else if (this.sinceBomb >= this.bombEvery) {
+      type = "bomb";
+      this.sinceBomb = 0;
+    } else if (this.random() < 0.16) {
+      type = "gold";
     }
     const color = Math.floor(this.random() * BALLOON_RULES.colors.length);
     const profile = type === "normal" ? BALLOON_RULES.colors[color] : BALLOON_RULES[type];
-    const baseLifetime = (Math.max(2100, 5400 - this.level * 240) + this.random() * 600) / profile.speed / BALLOON_SPEED_MULTIPLIER;
-    const speedBoost = type === "bomb" ? this.bombSpeedBoost : 1;
+    const baseLifetime = (5160 + this.random() * 600) / profile.speed / BALLOON_SPEED_MULTIPLIER;
+    const lifetime = this.getLifetime(type, baseLifetime);
     const balloon = {
-      id: this.nextId++, type, x, age,
-      baseLifetime, lifetime: Math.max(650, baseLifetime / speedBoost),
+      id: this.nextId++, type, x: 0.5, age: lifetime * progress,
+      baseLifetime, lifetime, progress,
       color, profile, sway: this.random() * Math.PI * 2,
       sideways: type !== "bomb" && profile.points >= 40,
       waveWidth: profile.points >= 40 ? 0.27 : 0,
       wavePeriod: 1850,
     };
+
+    const { y, height } = getBalloonPosition(balloon, this.dimensions, true);
+    const nearby = [...this.balloons.values()]
+      .map(active => getBalloonPosition(active, this.dimensions, true))
+      .filter(active => active.y < y + height + 8 && active.y + active.height + 8 > y);
+    for (let attempt = 0; attempt < 8; attempt++) {
+      balloon.x = 0.06 + this.random() * 0.88;
+      const { x, width } = getBalloonPosition(balloon, this.dimensions, true);
+      if (nearby.every(active => x + width + 8 <= active.x || x >= active.x + active.width + 8)) break;
+    }
+
     this.balloons.set(balloon.id, balloon);
     return balloon;
   }
@@ -121,7 +146,8 @@ class BalloonRound {
     this.elapsed += step;
     for (const balloon of this.balloons.values()) {
       balloon.age += step;
-      if (balloon.age >= balloon.lifetime) {
+      balloon.progress += step / balloon.lifetime;
+      if (balloon.progress >= 1) {
         this.balloons.delete(balloon.id);
         if (balloon.type !== "bomb") {
           const brokeCombo = this.combo > 0;
@@ -132,10 +158,10 @@ class BalloonRound {
     }
     if (this.remaining <= 0) { this.end(); return; }
     this.nextSpawn -= step;
-    const interval = Math.max(280, 810 - this.level * 65);
-    while (this.nextSpawn <= 0) {
+    if (this.nextSpawn <= 0) {
       this.spawn();
-      this.nextSpawn += interval;
+      const interval = this.spawnInterval;
+      this.nextSpawn = Math.max(interval / 2, this.nextSpawn + interval);
     }
   }
 
@@ -167,11 +193,9 @@ class BalloonRound {
     // 감점 후 같은 구간을 다시 넘어도 축하·난이도 상승은 중복하지 않는다.
     const milestones = last >= first ? { first: first * PARTY_STEP, last: last * PARTY_STEP, count: last - first + 1 } : null;
     if (milestones) {
+      // 현재 위치는 유지하고 남은 이동만 빨라지게 한다.
       for (const active of this.balloons.values()) {
-        if (active.type !== "bomb") continue;
-        const progress = active.age / active.lifetime;
-        active.lifetime = Math.max(650, active.baseLifetime / this.bombSpeedBoost);
-        active.age = progress * active.lifetime;
+        active.lifetime = this.getLifetime(active.type, active.baseLifetime);
       }
     }
     const event = { type: "pop", balloon, points, combo: this.combo, milestones, previousScore };
