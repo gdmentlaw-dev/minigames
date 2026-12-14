@@ -10,7 +10,7 @@
   let round = null, frame = 0, lastFrame = 0, countdownTimer = 0, messageTimer = 0;
   let countdownValue = 3, countdownPaused = false, runId = 0, submitted = false;
   let soundOn = false, audio = null, dimensions = { width: 800, height: 460 };
-  let displayedScore = -1, displayedCombo = -1, displayedTime = "", displayedLevel = -1, displayedDanger = -1;
+  let displayedScore = -1, displayedCombo = -1, displayedTime = "", displayedLevel = -1;
   let celebrationTimer = 0;
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -22,7 +22,10 @@
 
   function measure() {
     dimensions = { width: $("arena").clientWidth, height: $("arena").clientHeight };
-    if (round) drawBalloons();
+    if (round) {
+      round.dimensions = dimensions;
+      drawBalloons();
+    }
   }
   if (typeof ResizeObserver === "function") new ResizeObserver(measure).observe($("arena"));
   window.addEventListener("resize", measure);
@@ -178,11 +181,9 @@
       $("time-stat").classList.toggle("urgent", round.remaining <= 7000);
       displayedTime = seconds;
     }
-    if (force || displayedLevel !== round.level || displayedDanger !== round.hazardTier) {
-      $("level").textContent = `LEVEL ${round.level} · 폭탄 ${round.hazardTier + 1}단계`;
-      if (round.level > displayedLevel && round.level > 1 && displayedLevel >= 1) announce(`LEVEL ${round.level} · 풍선이 더 빨라져요!`);
+    if (force || displayedLevel !== round.level) {
+      $("level").textContent = `LEVEL ${round.level}`;
       displayedLevel = round.level;
-      displayedDanger = round.hazardTier;
     }
   }
 
@@ -240,10 +241,11 @@
 
     const caption = document.createElement("div"); caption.className = "milestone-banner";
     const cheer = document.createElement("span"); cheer.className = "milestone-cheer";
-    cheer.textContent = count > 1 ? `${count.toLocaleString("ko-KR")}개 구간 연속 돌파!` : "고양이 댄스 타임!";
+    const cheerText = count > 1 ? `${count.toLocaleString("ko-KR")}개 구간 돌파!` : "고양이 댄스 타임!";
+    cheer.textContent = `LEVEL ${round.level} · ${cheerText}`;
     const score = document.createElement("strong"); score.textContent = `${last.toLocaleString("ko-KR")}점 돌파!`;
     const reached = document.createElement("span"); reached.className = "milestone-reached";
-    if (count === 1) reached.textContent = "폭탄이 더 빠르게, 더 자주 등장해요!";
+    if (count === 1) reached.textContent = "풍선이 빨라지고 폭탄이 더 자주 등장해요!";
     else if (count <= 4) reached.textContent = Array.from({ length: count }, (_, i) => `${(first + i * PARTY_STEP).toLocaleString("ko-KR")}점`).join(" · ");
     else reached.textContent = `${first.toLocaleString("ko-KR")}~${last.toLocaleString("ko-KR")}점 · 모든 500점 구간 달성!`;
     caption.append(cheer, score, reached); celebration.appendChild(caption);
@@ -284,7 +286,7 @@
     $("celebrations").appendChild(celebration);
     void $("score-card").offsetWidth;
     $("score-card").classList.add("celebrating");
-    announce(`${last}점 돌파! ${dance.name}, 폭탄 ${round.hazardTier + 1}단계!`);
+    announce(`${last.toLocaleString("ko-KR")}점 돌파! 레벨 ${round.level} · 풍선이 더 빨라져요!`);
     [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((frequency, i) => tone(frequency * dance.pitch, 0.16, "triangle", 0.045, i * 0.07));
     celebrationTimer = setTimeout(clearCelebration, 3300);
   }
@@ -356,8 +358,8 @@
     nodes.clear(); $("balloons").replaceChildren(); $("effects").replaceChildren(); clearCelebration();
     $("live-message").textContent = "";
     $("arena").classList.remove("boom");
-    round = new BalloonRound({ onEvent: onRoundEvent });
-    displayedScore = -1; displayedCombo = -1; displayedTime = ""; displayedLevel = -1; displayedDanger = -1;
+    round = new BalloonRound({ dimensions, onEvent: onRoundEvent });
+    displayedScore = -1; displayedCombo = -1; displayedTime = ""; displayedLevel = -1;
     updateHUD(true);
     $("pause").disabled = true;
     showScreen("countdown-screen");
