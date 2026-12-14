@@ -15,6 +15,11 @@ const roomParam = (new URLSearchParams(location.search).get("room") ?? "").trim(
 const code = roomCodePattern.test(roomParam) ? roomParam : "";
 const roomRecord = (value) => progress.rooms.find((room) => room.code === value);
 const tools = Array.from(document.querySelectorAll("[data-tool]"));
+const sizeButtons = Array.from(document.querySelectorAll("[data-size]"));
+const brushSizes = {
+  pen: { fine: 4, medium: 8, bold: 20 },
+  eraser: { fine: 10, medium: 24, bold: 36 },
+};
 const savedDrawings = new Map();
 
 let state;
@@ -24,22 +29,28 @@ let loadingRooms = false;
 let nextRooms = null;
 let listedRooms = [];
 let lobbyTimer;
+let hallRequest = 0;
 let token = "";
 let player;
 let progress;
 let ready = false;
 let profile;
 let lastSubmittedScore = -1;
+let submittingScore = false;
 let canDelete = false;
 let brush = "black";
+let penColor = "black";
+const brushWidths = { pen: brushSizes.pen.medium, eraser: brushSizes.eraser.medium };
 let strokes = [];
+let redoStrokes = [];
 let points = 0;
 let active;
 let boardKey = "";
 let draftKey = "";
-let refreshing = false;
+let roomRefresh;
 let editing = false;
 let sending = false;
+let voting = false;
 let drawingRequest = 0;
 let countMessage = "";
 
@@ -84,9 +95,16 @@ function updateChallenge() {
 
 async function recordGlobalScore() {
   const score = state?.myScore?.points ?? profile?.myScore?.points ?? 0;
-  if (score <= 0 || score <= lastSubmittedScore) return;
-  const result = await MiniHub.submitScore(score, { toast: false });
-  if (result) lastSubmittedScore = score;
+  if (!ready || submittingScore || score <= 0 || score <= lastSubmittedScore) return;
+  submittingScore = true;
+  try {
+    const result = await MiniHub.submitScore(score, { toast: false });
+    if (result) lastSubmittedScore = score;
+  } catch {
+    // The game server still has the score. Try syncing with the hub on the next refresh.
+  } finally {
+    submittingScore = false;
+  }
 }
 
 function renderRanking(result) {
@@ -118,6 +136,68 @@ function node(tag, content, className) {
   if (content !== undefined) element.textContent = content;
   if (className) element.className = className;
   return element;
+}
+
+function weekLabel(week) {
+  const start = new Date(week + "T00:00:00Z");
+  const end = new Date(start);
+  end.setUTCDate(end.getUTCDate() + 6);
+  const month = start.getUTCMonth() + 1;
+  const date = start.getUTCDate();
+  const number = Math.ceil(date / 7);
+  return `${start.getUTCFullYear()}년 ${month}월 ${number}주차 (${month}/${date}~${end.getUTCMonth() + 1}/${end.getUTCDate()})`;
+}
+
+function hallEntry(entry, index) {
+  const item = node("li", undefined, "hall-entry");
+  const drawing = node("canvas", undefined, "hall-drawing");
+  drawing.width = canvas.width;
+  drawing.height = canvas.height;
+  drawing.setAttribute("role", "img");
+  drawing.setAttribute("aria-label", entry.answer + " 그림");
+  drawAll(entry.strokes ?? [], drawing);
+  const body = node("div", undefined, "hall-entry-body");
+  const heading = node("div", undefined, "hall-entry-title");
+  heading.append(node("span", `${index + 1}위`, "hall-place"), node("strong", entry.answer));
+  const names = node("dl", undefined, "hall-names");
+  names.append(node("dt", "출제자"), node("dd", entry.drawer), node("dt", "정답자"), node("dd", entry.winner));
+  body.append(heading, names, node("p", `추천 ${entry.votes}`, "hall-votes"));
+  item.append(drawing, body);
+  return item;
+}
+
+async function loadHall(week = "") {
+  const request = ++hallRequest;
+  const select = byId("hall-week");
+  const list = byId("hall-entries");
+  list.setAttribute("aria-busy", "true");
+  list.replaceChildren();
+  byId("hall-retry").hidden = true;
+  status("hall-status", "그림을 불러오는 중이에요.");
+  try {
+    const query = week ? "?week=" + encodeURIComponent(week) : "";
+    const result = await api("/hall" + query, undefined, false);
+    if (request !== hallRequest) return;
+    const options = result.weeks.map((value) => {
+      const option = node("option", weekLabel(value) + (value === result.currentWeek ? " · 이번 주" : ""));
+      option.value = value;
+      return option;
+    });
+    select.replaceChildren(...options);
+    select.value = result.week;
+    select.disabled = false;
+    list.replaceChildren(...result.entries.map(hallEntry));
+    const current = result.week === result.currentWeek;
+    status("hall-status", current
+      ? (result.entries.length ? "현재 순위예요. 한 주가 끝나면 최종 순위를 확정해요." : "이번 주에 아직 추천받은 그림이 없어요.")
+      : (result.entries.length ? "확정된 주간 순위예요." : "이 주에 선정된 그림이 없어요."));
+  } catch (error) {
+    if (request !== hallRequest) return;
+    status("hall-status", error.message, true);
+    byId("hall-retry").hidden = false;
+  } finally {
+    if (request === hallRequest) list.setAttribute("aria-busy", "false");
+  }
 }
 
 function roomURL(value) {
@@ -210,6 +290,7 @@ async function loadRooms(more = false, quiet = false) {
     const cursor = more && nextRooms ? "?before=" + encodeURIComponent(nextRooms) : "";
     const result = await api("/rooms" + cursor, undefined, false);
     renderRanking(result);
+    void recordGlobalScore();
     const previous = more ? listedRooms : [];
     listedRooms = [...new Map([...previous, ...result.rooms].map((room) => [room.code, room])).values()];
     nextRooms = result.next;
@@ -228,6 +309,7 @@ async function loadRooms(more = false, quiet = false) {
 }
 
 function showLobby() {
+  state = undefined;
   byId("lobby").hidden = false;
   byId("room").hidden = true;
   byId("player-name").textContent = player.name + " 님으로 참여해요";
@@ -237,6 +319,8 @@ function showLobby() {
     else status("entry-status", "초대 링크를 확인하거나 목록에서 방을 골라 주세요.", true);
   }
   renderRecent();
+  const weeks = byId("hall-week");
+  void loadHall(weeks.disabled ? "" : weeks.value);
   clearInterval(lobbyTimer);
   lobbyTimer = setInterval(() => {
     if (!document.hidden && listedRooms.length <= 20) void loadRooms(false, true);
@@ -247,6 +331,8 @@ byId("create-mode").addEventListener("click", () => selectMode("create"));
 byId("join-mode").addEventListener("click", () => selectMode("join"));
 byId("refresh-rooms").addEventListener("click", () => void loadRooms());
 byId("more-rooms").addEventListener("click", () => void loadRooms(true));
+byId("hall-week").addEventListener("change", (event) => void loadHall(event.target.value));
+byId("hall-retry").addEventListener("click", () => void loadHall(byId("hall-week").disabled ? "" : byId("hall-week").value));
 byId("entry-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   if (sending || !ready) return;
@@ -303,9 +389,10 @@ function drawSegment(ctx, stroke, start, end) {
   ctx.globalCompositeOperation = "source-over";
 }
 
-function drawAll(list) {
-  context.clearRect(0, 0, canvas.width, canvas.height);
-  for (const stroke of list) drawSegment(context, stroke, 0, stroke.points.length - 2);
+function drawAll(list, target = canvas) {
+  const ctx = target === canvas ? context : target.getContext("2d");
+  ctx.clearRect(0, 0, target.width, target.height);
+  for (const stroke of list) drawSegment(ctx, stroke, 0, stroke.points.length - 2);
 }
 
 function saveDraft() {
@@ -316,10 +403,25 @@ function saveDraft() {
 }
 
 function syncTools() {
-  byId("undo").disabled = sending || !strokes.length;
-  byId("clear").disabled = sending || !strokes.length;
+  byId("undo").disabled = sending || !!active || !strokes.length;
+  byId("redo").disabled = sending || !!active || !redoStrokes.length;
+  byId("clear").disabled = sending || !!active || !strokes.length;
+  byId("reroll").disabled = sending || !!active;
   byId("publish").disabled = sending || !strokes.some((stroke) => stroke.tool !== "eraser");
   if (editing) byId("blank").hidden = strokes.length > 0;
+}
+
+function brushType() { return brush === "eraser" ? "eraser" : "pen"; }
+
+function showBrush() {
+  const type = brushType();
+  const width = brushWidths[type];
+  byId("pen").setAttribute("aria-pressed", type === "pen");
+  byId("eraser").setAttribute("aria-pressed", type === "eraser");
+  byId("width").value = width;
+  byId("width-value").value = width;
+  for (const button of tools) button.setAttribute("aria-pressed", button.dataset.tool === brush);
+  for (const button of sizeButtons) button.setAttribute("aria-pressed", brushSizes[type][button.dataset.size] === width);
 }
 
 function position(event) {
@@ -341,6 +443,7 @@ canvas.addEventListener("pointerdown", (event) => {
   const stroke = { tool: brush, width: Number(byId("width").value), points: position(event) };
   active = { id: event.pointerId, stroke };
   canvas.setPointerCapture(event.pointerId);
+  redoStrokes = [];
   strokes.push(stroke);
   points++;
   drawSegment(context, stroke, 0, 0);
@@ -368,6 +471,7 @@ function endStroke(event) {
   if (active?.id !== event.pointerId) return;
   active = null;
   saveDraft();
+  syncTools();
 }
 
 for (const event of ["pointerup", "pointercancel", "lostpointercapture"]) canvas.addEventListener(event, endStroke);
@@ -375,25 +479,61 @@ window.addEventListener("pagehide", () => { if (active) saveDraft(); });
 
 for (const button of tools) {
   button.addEventListener("click", () => {
-    brush = button.dataset.tool;
-    for (const other of tools) other.setAttribute("aria-pressed", other === button);
+    brush = penColor = button.dataset.tool;
+    showBrush();
   });
 }
-byId("undo").addEventListener("click", () => {
-  if (active || !strokes.length) return;
-  points -= strokes.pop().points.length / 2;
+byId("pen").addEventListener("click", () => { brush = penColor; showBrush(); });
+byId("eraser").addEventListener("click", () => { brush = "eraser"; showBrush(); });
+for (const button of sizeButtons) button.addEventListener("click", () => {
+  const type = brushType();
+  brushWidths[type] = brushSizes[type][button.dataset.size];
+  showBrush();
+});
+byId("width").addEventListener("input", (event) => {
+  brushWidths[brushType()] = Number(event.target.value);
+  showBrush();
+});
+
+function undoStroke() {
+  if (active || sending || !strokes.length) return;
+  const stroke = strokes.pop();
+  redoStrokes.push(stroke);
+  points -= stroke.points.length / 2;
   drawAll(strokes);
   saveDraft();
   syncTools();
+}
+
+function redoStroke() {
+  if (active || sending || !redoStrokes.length) return;
+  const stroke = redoStrokes.pop();
+  strokes.push(stroke);
+  points += stroke.points.length / 2;
+  drawAll(strokes);
+  saveDraft();
+  syncTools();
+}
+
+byId("undo").addEventListener("click", undoStroke);
+byId("redo").addEventListener("click", redoStroke);
+document.addEventListener("keydown", (event) => {
+  if (!editing || !(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== "z"
+    || event.target.closest("input, textarea, select, [contenteditable]")) return;
+  event.preventDefault();
+  if (event.shiftKey) redoStroke();
+  else undoStroke();
 });
 byId("clear").addEventListener("click", () => {
   if (active || !confirm("그림을 모두 지울까요?")) return;
   strokes = [];
+  redoStrokes = [];
   points = 0;
   drawAll(strokes);
   saveDraft();
   syncTools();
 });
+showBrush();
 
 function renderSidebar() {
   const playerList = state.players.map((player) => {
@@ -442,12 +582,23 @@ async function renderPublished(round) {
   }
 }
 
+function renderVote(round) {
+  const visible = !!round.winner_id && Number.isInteger(round.votes);
+  byId("vote-panel").hidden = !visible;
+  if (!visible) return;
+  const vote = byId("vote");
+  vote.disabled = voting || !round.can_vote;
+  vote.setAttribute("aria-pressed", !!round.liked);
+  vote.textContent = round.liked ? "추천했어요" : "잘 그렸어요";
+  const count = `추천 ${round.votes}`;
+  if (byId("vote-count").textContent !== count) byId("vote-count").textContent = count;
+}
+
 function renderRoom(force = false) {
   byId("room-content").hidden = false;
   if (viewing && !state.history.some((round) => round.number === viewing)) viewing = 0;
   const round = viewing ? state.history.find((round) => round.number === viewing) : state.current;
-  const selected = viewing ? state.history.find((round) => round.number === viewing) : state.current;
-  const guesses = selected?.guesses ?? [];
+  const guesses = round.guesses ?? [];
   byId("no-guesses").hidden = guesses.length > 0;
   byId("guesses").replaceChildren(...guesses.map((guess) => {
     const row = node("li", undefined, "guess-row");
@@ -461,18 +612,22 @@ function renderRoom(force = false) {
     countMessage = sidebarKey;
     renderSidebar();
   }
-  const key = [round.number, round.published_at, round.winner_id].join("/");
+  renderVote(round);
+  const isDrawer = round.drawer_id === state.member.id;
+  const isPublished = !!round.published_at;
+  const revision = isDrawer && !isPublished ? round.rerolls_used ?? 0 : 0;
+  const key = [round.number, round.published_at, round.winner_id, revision].join("/");
   if (key === boardKey) return;
   boardKey = key;
   drawingRequest++;
 
   if (active) saveDraft();
   active = null;
-  const isDrawer = round.drawer_id === state.member.id;
-  const isPublished = !!round.published_at;
   editing = !viewing && isDrawer && !isPublished;
-  draftKey = editing ? GAME_ID + "_" + player.id + "_draft_" + code + "_" + state.member.id + "_" + round.number : "";
+  draftKey = editing ? GAME_ID + "_" + player.id + "_draft_" + code + "_" + state.member.id + "_" + round.number
+    + (revision ? "_" + revision : "") : "";
   strokes = editing ? storedJSON(draftKey, []) : [];
+  redoStrokes = [];
   points = strokes.reduce((total, stroke) => total + stroke.points.length / 2, 0);
 
   byId("round-number").textContent = round.number + "번째 문제";
@@ -519,15 +674,25 @@ function renderRoom(force = false) {
   if (isPublished) void renderPublished(round);
 }
 
-async function refresh() {
-  if (refreshing || !token) return false;
-  refreshing = true;
+function refresh() {
+  if (!token) return Promise.resolve(false);
+  if (!roomRefresh) roomRefresh = loadRoomState().finally(() => { roomRefresh = null; });
+  return roomRefresh;
+}
+
+async function refreshAfterWrite() {
+  if (roomRefresh) await roomRefresh;
+  return refresh();
+}
+
+async function loadRoomState() {
   try {
     const next = await api("/rooms/" + code);
     const advanced = state && next.current.number > state.current.number;
     state = next;
     renderRoom();
     updateChallenge();
+    void recordGlobalScore();
     if (advanced) {
       const latest = next.history[0];
       status("room-status", latest.winner_id === next.member.id
@@ -550,8 +715,6 @@ async function refresh() {
       status("room-status", "방을 불러오지 못했어요. 잠시 뒤 다시 연결합니다.", true);
     }
     return false;
-  } finally {
-    refreshing = false;
   }
 }
 
@@ -559,6 +722,58 @@ byId("return-round").addEventListener("click", () => {
   viewing = 0;
   renderRoom(true);
   byId("round-title").focus();
+});
+
+byId("vote").addEventListener("click", async () => {
+  const round = state?.history.find((item) => item.number === viewing);
+  if (!round?.can_vote || voting) return;
+  voting = true;
+  renderVote(round);
+  try {
+    const vote = await api(`/rooms/${code}/rounds/${round.number}/vote`, { liked: !round.liked });
+    if (roomRefresh) await roomRefresh;
+    const latest = state?.history.find((item) => item.number === round.number);
+    if (latest) Object.assign(latest, vote);
+    status("board-status", vote.liked ? "이 그림을 추천했어요." : "추천을 취소했어요.");
+  } catch (error) {
+    if (error.status === 409) await refreshAfterWrite();
+    status("board-status", error.message, true);
+  } finally {
+    voting = false;
+    const selected = viewing ? state?.history.find((item) => item.number === viewing) : state?.current;
+    if (selected) renderVote(selected);
+  }
+});
+
+byId("reroll").addEventListener("click", async () => {
+  if (!editing || sending || active) return;
+  if (strokes.length && !confirm("다른 단어를 뽑으면 지금 그린 그림이 지워져요. 바꿀까요?")) return;
+  const round = state.current;
+  const expectedRerolls = round.rerolls_used ?? 0;
+  const previousDraft = draftKey;
+  sending = true;
+  syncTools();
+  status("board-status", "다른 단어를 뽑는 중이에요.");
+  try {
+    const next = await api(`/rooms/${code}/rounds/${round.number}/reroll`, { expectedRerolls });
+    if (roomRefresh) await roomRefresh;
+    if (next.current.number === round.number && next.current.rerolls_used > expectedRerolls) {
+      putStored(previousDraft, null);
+      if (state?.current.number === round.number && (state.current.rerolls_used ?? 0) < next.current.rerolls_used && !state.current.published_at) {
+        state = next;
+        renderRoom();
+      }
+      if (editing) status("board-status", "다른 단어를 뽑았어요.");
+    } else {
+      await refreshAfterWrite();
+    }
+  } catch (error) {
+    if (error.status === 409) await refreshAfterWrite();
+    status("board-status", error.message, true);
+  } finally {
+    sending = false;
+    syncTools();
+  }
 });
 
 byId("copy").addEventListener("click", async () => {
@@ -578,6 +793,7 @@ byId("copy").addEventListener("click", async () => {
 byId("publish").addEventListener("click", async () => {
   if (!editing || sending || active) return;
   const key = draftKey;
+  const round = state.current;
   if (!context.getImageData(0, 0, canvas.width, canvas.height).data.some((value, index) => index % 4 === 3 && value > 0)) {
     status("board-status", "그림을 그린 뒤 올려 주세요.", true);
     return;
@@ -586,11 +802,12 @@ byId("publish").addEventListener("click", async () => {
   syncTools();
   status("board-status", "그림을 올리는 중…");
   try {
-    await api("/rooms/" + code + "/rounds/" + state.current.number + "/drawing", { strokes });
+    await api(`/rooms/${code}/rounds/${round.number}/drawing`, { strokes, expectedRerolls: round.rerolls_used ?? 0 });
     putStored(key, null);
-    await refresh();
+    await refreshAfterWrite();
     status("room-status", "그림을 올렸어요. 친구에게 초대 링크를 보내 보세요.");
   } catch (error) {
+    if (error.status === 409) await refreshAfterWrite();
     status("board-status", error.message, true);
   } finally {
     sending = false;
@@ -603,13 +820,19 @@ byId("guess-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   if (sending || viewing) return;
   sending = true;
+  const number = state.current.number;
   byId("submit-guess").disabled = true;
   status("board-status", "정답 확인 중…");
   try {
-    const response = await api("/rooms/" + code + "/rounds/" + state.current.number + "/guess", { answer: byId("guess").value });
+    const response = await api(`/rooms/${code}/rounds/${number}/guess`, { answer: byId("guess").value });
     if (response.correct) {
       status("room-status", "정답! 다음 문제는 내가 내요.");
-      await refresh();
+      await refreshAfterWrite();
+      if (state?.history.some((round) => round.number === number)) {
+        viewing = number;
+        renderRoom(true);
+        byId("round-title").focus();
+      }
       await saveProgress();
       await recordGlobalScore();
     } else {
@@ -619,7 +842,7 @@ byId("guess-form").addEventListener("submit", async (event) => {
     }
   } catch (error) {
     status("board-status", error.message, true);
-    if (error.status === 409) await refresh();
+    if (error.status === 409) await refreshAfterWrite();
   } finally {
     sending = false;
     byId("submit-guess").disabled = false;
@@ -736,6 +959,7 @@ async function boot() {
     }
   } catch (error) {
     status("entry-status", error.message || "공용 계정에 연결하지 못했어요. 새로고침해 주세요.", true);
+    status("hall-status", "게임에 연결되면 추천 그림을 볼 수 있어요.");
   }
 }
 

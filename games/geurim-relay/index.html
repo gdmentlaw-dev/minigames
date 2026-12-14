@@ -25,6 +25,7 @@
           <span class="ribbon">그림으로 주고받는 퀴즈</span>
           <h1 id="hero-title">그림 한 장,<br> <span>다음은 너!</span></h1>
           <p>내가 그림을 남기면, 나중에 온 친구가 맞혀요.<br>정답을 맞힌 친구가 다음 그림을 그려요.</p>
+          <a class="button secondary hall-jump" href="#hall">명예의 전당 보기</a>
           <div class="swatch-trail" aria-hidden="true"><i></i><i></i><i></i><i></i><span>〰</span></div>
         </div>
         <div class="lobby-stack">
@@ -60,6 +61,15 @@
           </section>
         </div>
       </section>
+      <section id="hall" class="hall-card" aria-labelledby="hall-title">
+        <header class="hall-heading">
+          <div><h2 id="hall-title">명예의 전당</h2><p>주간 추천 상위 3개 그림의 출제자에게 50점씩 드려요.</p></div>
+          <div class="hall-week"><label for="hall-week">주차</label><select id="hall-week" disabled><option>이번 주</option></select></div>
+        </header>
+        <p id="hall-status" class="hall-status" role="status">그림을 불러오는 중이에요.</p>
+        <button id="hall-retry" class="tool" type="button" hidden>다시 불러오기</button>
+        <ol id="hall-entries" class="hall-entries"></ol>
+      </section>
       <section class="leaderboard-card" aria-labelledby="leaderboard-title"><div class="ranking-heading"><h2 id="leaderboard-title">전체 아이디 순위</h2><p>정답마다 5점 · 모든 방 합산</p></div><ol id="leaderboard" class="leaderboard"></ol><p id="no-rankings">첫 정답의 주인공을 기다려요.</p></section>
       <section class="how" id="how" aria-labelledby="how-title">
         <h2 id="how-title">이렇게 놀아요</h2>
@@ -85,9 +95,16 @@
             <div><div class="round-meta"><span id="round-number" class="round-number"></span><span id="round-state"></span></div><h2 id="round-title" tabindex="-1"></h2><p id="round-desc"></p></div>
             <button type="button" id="return-round" class="button secondary compact" hidden>현재 문제</button>
           </div>
-          <div id="secret" class="secret" hidden><div><span>출제 단어</span><strong id="word"></strong></div><a id="dictionary" target="_blank" rel="noopener noreferrer">국어사전</a></div>
+          <div id="secret" class="secret" hidden>
+            <div><span>출제 단어</span><strong id="word" aria-live="polite"></strong></div>
+            <div class="secret-actions"><a id="dictionary" target="_blank" rel="noopener noreferrer">국어사전</a><button id="reroll" class="tool" type="button">다른 단어 뽑기</button></div>
+          </div>
           <div id="tools" class="toolbar" aria-label="그리기 도구" hidden>
-            <div class="colors" aria-label="펜 색">
+            <div class="drawing-instruments" role="group" aria-label="도구 선택">
+              <button id="pen" class="tool" type="button" aria-pressed="true">펜</button>
+              <button id="eraser" class="tool" type="button" aria-pressed="false">지우개</button>
+            </div>
+            <div class="colors" role="group" aria-label="펜 색">
               <button class="color red" data-tool="red" type="button" aria-label="빨강" aria-pressed="false"></button>
               <button class="color orange" data-tool="orange" type="button" aria-label="주황" aria-pressed="false"></button>
               <button class="color yellow" data-tool="yellow" type="button" aria-label="노랑" aria-pressed="false"></button>
@@ -97,10 +114,19 @@
               <button class="color purple" data-tool="purple" type="button" aria-label="보라" aria-pressed="false"></button>
               <button class="color black" data-tool="black" type="button" aria-label="검정" aria-pressed="true"></button>
             </div>
-            <button class="tool" data-tool="eraser" type="button" aria-pressed="false">지우개</button>
-            <label class="width-label" for="width">굵기 <input id="width" type="range" min="2" max="36" value="8"></label>
-            <button id="undo" class="tool" type="button" disabled>되돌리기</button>
-            <button id="clear" class="tool" type="button" disabled>모두 지우기</button>
+            <div class="brush-controls">
+              <div class="size-presets" role="group" aria-label="굵기 빠르게 선택">
+                <button class="tool" data-size="fine" type="button" aria-pressed="false"><i aria-hidden="true"></i>가늘게</button>
+                <button class="tool" data-size="medium" type="button" aria-pressed="true"><i aria-hidden="true"></i>보통</button>
+                <button class="tool" data-size="bold" type="button" aria-pressed="false"><i aria-hidden="true"></i>굵게</button>
+              </div>
+              <label class="width-label" for="width">굵기 <input id="width" type="range" min="2" max="36" value="8"><output id="width-value" for="width">8</output></label>
+            </div>
+            <div class="drawing-history" role="group" aria-label="그리기 편집">
+              <button id="undo" class="tool" type="button" aria-keyshortcuts="Control+z Meta+z" disabled>되돌리기</button>
+              <button id="redo" class="tool" type="button" aria-keyshortcuts="Control+Shift+z Meta+Shift+z" disabled>다시 적용</button>
+              <button id="clear" class="tool" type="button" disabled>모두 지우기</button>
+            </div>
           </div>
           <div id="paper" class="paper">
             <canvas id="drawing" width="800" height="500" aria-label="그림 퀴즈"></canvas>
@@ -113,6 +139,10 @@
           <form id="guess-form" class="guess-form" hidden>
             <label for="guess">정답</label><div><input id="guess" required maxlength="16" autocomplete="off" enterkeyhint="go" placeholder="정답을 입력하세요"><button class="button primary" id="submit-guess" type="submit">맞혀 보기</button></div>
           </form>
+          <div id="vote-panel" class="vote-panel" hidden>
+            <button id="vote" type="button" class="button secondary compact" aria-pressed="false">잘 그렸어요</button>
+            <span id="vote-count" aria-live="polite"></span>
+          </div>
           <p id="board-status" class="form-status" role="status" hidden></p>
         </section>
         <aside class="room-side">
