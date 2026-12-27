@@ -115,6 +115,13 @@
       })
       .sort((a, b) => a.rank - b.rank || a.achieved_at.localeCompare(b.achieved_at));
   }
+  // 기간 랭킹의 시작 시각 (한국 시간 기준. 오늘 = 자정부터, 이번 주 = 월요일 자정부터). 0 = 역대 전체
+  function periodStartMs(period) {
+    if (period !== "today" && period !== "week") return 0;
+    const KST = 9 * 3600 * 1000, k = new Date(Date.now() + KST);
+    const day = Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate()) - KST;
+    return period === "today" ? day : day - ((k.getUTCDay() + 6) % 7) * 86400000;
+  }
   function rankOverall(rows) {
     const m = new Map();
     for (const r of rows) {
@@ -234,6 +241,14 @@
         return { improved, previous: prev, best: improved ? score : prev };
       },
       async getGameRanking(gid, limit = 100) { return rows(db(), gid).slice(0, limit); },
+      // 로컬 모드: 저장소에는 사람별 현재 최고 기록만 있어서, 달성 시각이 기간 안인 사람만 거른다 (온라인의 정확한 기간 최고와 조금 다를 수 있음)
+      async getPeriodRanking(gid, period, limit = 100) {
+        const d = db(), from = periodStartMs(period);
+        const list = Object.entries(d.bests[gid] || {})
+          .filter(([, b]) => Date.parse(b.at) >= from)
+          .map(([pid, b]) => ({ game_id: gid, player_id: pid, name: d.players[pid]?.name || "?", avatar: d.players[pid]?.avatar ?? null, score: b.score, achieved_at: b.at }));
+        return rankGame(list, d.games[gid]?.order || "desc").slice(0, limit);
+      },
       async getMyGameEntry(gid) { const d = db(); return rows(d, gid).find((r) => r.player_id === pidOf(d)) || null; },
       async getMyBests() {
         const d = db(), pid = pidOf(d), out = {};
@@ -291,6 +306,10 @@
       async getMyGameEntry(gid) {
         if (!pid) return null;
         return must(await sb.from("game_ranking").select("*").eq("game_id", gid).eq("player_id", pid).maybeSingle());
+      },
+      // period: 'today' | 'week' | 'all' (DB 함수 game_ranking_period, supabase/schema.sql)
+      async getPeriodRanking(gid, period, limit = 100) {
+        return must(await sb.rpc("game_ranking_period", { p_game: gid, p_period: period, p_limit: limit }));
       },
       async getMyBests() {
         if (!pid) return {};
@@ -748,6 +767,8 @@
     listGames,
     loadGame,
     getGameRanking: async (id, limit) => { await init(gameId); return store.getGameRanking(id, limit); },
+    // 기간별 랭킹 (한국 시간): 'today' 오늘(자정부터) | 'week' 이번 주(월요일 자정부터) | 'all' 역대. 기간 안의 최고 점수로 순위
+    getPeriodRanking: async (id, period, limit) => { await init(gameId); return store.getPeriodRanking(id, period, limit); },
     getMyGameEntry: async (id) => { await init(gameId); return store.getMyGameEntry(id); },
     getMyBests: async () => { await init(gameId); return store.getMyBests(); },
     getOverall: async (ids, limit) => { await init(gameId); return store.getOverall(ids, limit); },

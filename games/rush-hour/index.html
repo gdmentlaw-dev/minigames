@@ -130,6 +130,18 @@
   #c-nexts .new { position: absolute; top: -8px; right: -8px; background: #dc3b2a; color: #fff; font-size: 11px;
                  font-weight: 900; letter-spacing: .5px; padding: 2px 6px; border-radius: 3px; }
   #c-big { font-size: 34px; font-weight: 800; color: var(--green); }
+  /* 시작 화면 기간별 랭킹 (오늘 / 이번 주 / 역대) */
+  .rk-box { width: 100%; max-width: 320px; background: var(--card, rgba(255,255,255,.06)); border-radius: 12px; padding: 10px 12px; }
+  .rk-tabs { display: flex; gap: 6px; margin-bottom: 8px; }
+  .rk-tab { flex: 1; border: 0; border-radius: 8px; padding: 6px 0; font: inherit; font-size: 13px; font-weight: 700;
+            background: transparent; color: var(--sub); cursor: pointer; }
+  .rk-tab.on { background: var(--amber); color: #2b313b; }
+  .rk-list { list-style: none; margin: 0; padding: 0; min-height: 150px; }
+  .rk-list li { display: flex; align-items: center; gap: 8px; padding: 4px 2px; font-size: 14px; }
+  .rk-list .no { width: 22px; font-weight: 800; color: var(--gold); text-align: center; }
+  .rk-list .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rk-list .sc { font-weight: 800; font-variant-numeric: tabular-nums; }
+  .rk-list .msg { color: var(--sub); justify-content: center; }
 </style>
 </head>
 <body>
@@ -139,6 +151,14 @@
     <h1 class="logo"><span class="car-l">🚗</span> rush hour <span class="car-r">🚗</span></h1>
     <p class="hello" id="hello">&nbsp;</p>
     <p class="desc">차를 밀어서 <b style="color:var(--red-text)">빨간 차</b>를 오른쪽 출구로 빼내세요.<br>이동 횟수가 적을수록 좋은 기록이에요!<br>많이 헤매면 💡힌트가 열려요.<br>조작: 차를 끌기 (마우스/터치)</p>
+    <div id="rk" class="rk-box">
+      <div class="rk-tabs">
+        <button type="button" class="rk-tab on" data-p="today">오늘</button>
+        <button type="button" class="rk-tab" data-p="week">이번 주</button>
+        <button type="button" class="rk-tab" data-p="all">역대</button>
+      </div>
+      <ol id="rk-list" class="rk-list"></ol>
+    </div>
     <button class="btn" id="btn-start">시작</button>
     <button class="btn sub" id="btn-exit1">메인으로</button>
     <button class="btn sub small theme" type="button" aria-label="어두운 모드로 바꾸기"></button>
@@ -698,6 +718,34 @@
     }, 450);
   }
 
+  // ---------- 시작 화면: 기간별 랭킹 (오늘 / 이번 주 / 역대, 상위 5명) ----------
+  let rkPeriod = "today", rkSeq = 0;
+  async function loadRank(period) {
+    rkPeriod = period;
+    const seq = ++rkSeq, list = $("rk-list");
+    document.querySelectorAll(".rk-tab").forEach((b) => b.classList.toggle("on", b.dataset.p === period));
+    const msg = (t) => { list.innerHTML = ""; const li = document.createElement("li"); li.className = "msg"; li.textContent = t; list.appendChild(li); };
+    msg("불러오는 중…");
+    try {
+      const rows = await MiniHub.getPeriodRanking(GAME_ID, period, 5);
+      if (seq !== rkSeq) return;                       // 그 사이 다른 탭을 눌렀으면 무시
+      if (!rows || !rows.length) return msg(period === "today" ? "오늘 아직 기록이 없어요" : period === "week" ? "이번 주 기록이 아직 없어요" : "아직 기록이 없어요");
+      list.innerHTML = "";
+      for (const r of rows) {
+        const li = document.createElement("li");
+        const no = document.createElement("span"); no.className = "no"; no.textContent = r.rank;
+        const av = document.createElement("span"); av.innerHTML = MiniHub.avatar(r, 22);
+        const nm = document.createElement("span"); nm.className = "nm"; nm.textContent = r.name;
+        const sc = document.createElement("span"); sc.className = "sc"; sc.textContent = Number(r.score).toLocaleString("ko-KR") + "점";
+        li.append(no, av, nm, sc);
+        list.appendChild(li);
+      }
+    } catch {
+      if (seq === rkSeq) msg("랭킹을 불러오지 못했어요");
+    }
+  }
+  document.querySelectorAll(".rk-tab").forEach((b) => (b.onclick = () => loadRank(b.dataset.p)));
+
   // ---------- 시작 ----------
   $("btn-start").onclick = renderSelect;
   $("btn-exit1").onclick = $("btn-exit2").onclick = () => MiniHub.exit();
@@ -716,6 +764,7 @@
       saveProgress();
     }
     lastSubmitted = clearedCount() > 0 ? score() : null;   // 이미 기록된 점수는 다시 보내지 않음
+    loadRank(rkPeriod);                                     // 시작 화면 진입 시 오늘 랭킹 표시
   }
   main();
 })();

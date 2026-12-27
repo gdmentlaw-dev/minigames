@@ -556,6 +556,49 @@ grant execute on function public.ranking_asof(text[], timestamptz) to anon, auth
 grant execute on function public.game_ranking_prev(text)           to anon, authenticated;
 grant execute on function public.overall_ranking_prev(text[])      to anon, authenticated;
 
+-- 7) 기간별 랭킹 (오늘 / 이번 주 / 역대) ----------------------
+--  기준은 한국 시간: 오늘 = 자정부터, 이번 주 = 월요일 자정부터.
+--  그 기간 안에 낸 기록(score_log) 중 가장 좋은 점수로 순위를 매긴다. 같은 점수면 먼저 낸 사람이 위.
+--  p_period: 'today' | 'week' | 'all'
+drop function if exists public.game_ranking_period(text, text, int);
+create or replace function public.game_ranking_period(p_game text, p_period text, p_limit int default 100)
+returns table (rank bigint, player_id uuid, name text, avatar smallint, score bigint, achieved_at timestamptz, players bigint)
+language sql
+stable
+security invoker
+set search_path = public
+as $$
+  with bounds as (
+    select case p_period
+      when 'today' then date_trunc('day',  now() at time zone 'Asia/Seoul') at time zone 'Asia/Seoul'
+      when 'week'  then date_trunc('week', now() at time zone 'Asia/Seoul') at time zone 'Asia/Seoul'
+      else '-infinity'::timestamptz
+    end as start_at
+  ),
+  per as (
+    select distinct on (l.player_id)
+           l.player_id, l.score, l.achieved_at,
+           case when g.score_order = 'asc' then -l.score else l.score end as k
+    from public.score_log l
+    join public.bests b on b.game_id = l.game_id and b.player_id = l.player_id  -- 지워진 기록 제외
+    join public.games g on g.id = l.game_id
+    cross join bounds
+    where l.game_id = p_game and l.achieved_at >= bounds.start_at
+    order by l.player_id, k desc, l.achieved_at asc
+  ),
+  ranked as (
+    select per.*, rank() over (order by per.k desc) as rnk, count(*) over () as cnt
+    from per
+  )
+  select r.rnk, r.player_id, p.name, p.avatar, r.score, r.achieved_at, r.cnt
+  from ranked r
+  join public.players p on p.id = r.player_id
+  order by r.rnk, r.achieved_at
+  limit p_limit;
+$$;
+
+grant execute on function public.game_ranking_period(text, text, int) to anon, authenticated;
+
 notify pgrst, 'reload schema';  -- 함수 모양이 바뀌었으니 API가 바로 알아채게
 
 -- ============================================================
