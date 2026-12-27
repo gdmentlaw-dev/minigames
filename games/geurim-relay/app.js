@@ -1,7 +1,8 @@
-import { hubSessionToken } from "./identity.mjs";
+import { hasHubAuth, hubSessionToken } from "./identity.mjs";
 import { cleanProgress, rememberRoom } from "./progress.mjs";
 
 const GAME_ID = "geurim-relay";
+const GAME_URL = "https://minigame63.pages.dev/games/geurim-relay/";
 const API_BASE = "https://geurim-relay.earthy-chick-9380.chatgpt.site/api";
 const byId = (id) => document.getElementById(id);
 const roomCodePattern = /^[A-HJ-NP-Z2-9]{7}$/u;
@@ -53,10 +54,6 @@ let sending = false;
 let voting = false;
 let drawingRequest = 0;
 let countMessage = "";
-
-MiniHub.onReady((current) => {
-  byId("player-name").textContent = current.name + " 님으로 참여해요";
-});
 
 function getStored(key) {
   try { return localStorage.getItem(key); } catch { return null; }
@@ -232,7 +229,7 @@ function selectMode(value) {
   const joining = mode === "join";
   byId("create-mode").setAttribute("aria-pressed", !joining);
   byId("join-mode").setAttribute("aria-pressed", joining);
-  byId("room-browser").hidden = !joining;
+  byId("room-browser").hidden = !joining || !ready;
   byId("invited-room").hidden = !joining || !code;
   byId("enter").hidden = joining && !code;
   byId("room-title-field").hidden = joining || !!profile?.owned?.title;
@@ -280,7 +277,7 @@ function renderRecent() {
 }
 
 async function loadRooms(more = false, quiet = false) {
-  if (loadingRooms || sending || byId("lobby").hidden || mode !== "join") return;
+  if (!ready || loadingRooms || sending || byId("lobby").hidden || mode !== "join") return;
   loadingRooms = true;
   byId("refresh-rooms").disabled = true;
   byId("more-rooms").disabled = true;
@@ -922,7 +919,18 @@ async function deleteRoom(roomCode, title) {
 byId("delete-room").addEventListener("click", () => void deleteRoom(code, state?.title || "현재 방"));
 
 async function boot() {
+  const gameURL = new URL(GAME_URL);
+  if (code) gameURL.searchParams.set("room", code);
+  // Lounge4P의 /cgames/는 MiniHub를 교체해 게임 서버가 확인할 세션이 없다.
+  // 현재 게임 창만 공식 주소로 전환하고, 계정 정보는 전달하지 않는다.
+  if (location.pathname.startsWith("/cgames/")) {
+    location.replace(gameURL.href);
+    return;
+  }
   try {
+    MiniHub.onReady((current) => {
+      byId("player-name").textContent = current.name + " 님으로 참여해요";
+    });
     player = await MiniHub.init(GAME_ID);
     if (!player?.id || player.id === "offline") throw new Error("공용 사이트에 로그인한 뒤 다시 열어 주세요.");
     const local = cleanProgress(storedJSON(progressKey(), null), player.id);
@@ -958,7 +966,17 @@ async function boot() {
       showLobby();
     }
   } catch (error) {
-    status("entry-status", error.message || "공용 계정에 연결하지 못했어요. 새로고침해 주세요.", true);
+    byId("room-browser").hidden = true;
+    const unavailable = !hasHubAuth();
+    status("entry-status", unavailable ? "미니게임 로그인을 불러오지 못했어요. 그림 릴레이를 새 창에서 열어 주세요."
+      : error.message || "공용 계정에 연결하지 못했어요. 새로고침해 주세요.", true);
+    if (unavailable || window.top !== window) {
+      const link = node("a", "그림 릴레이 새 창에서 열기", "button secondary");
+      link.href = gameURL.href;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      byId("entry-status").after(link);
+    }
     status("hall-status", "게임에 연결되면 추천 그림을 볼 수 있어요.");
   }
 }
