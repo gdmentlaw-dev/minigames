@@ -257,7 +257,7 @@
       <div class="controls">
         <button class="btn primary" id="playBtn" disabled>내기</button>
         <button class="btn" id="clearBtn">선택 취소</button>
-        <button class="btn" id="discardBtn" disabled>버리기 −15/장</button>
+        <button class="btn" id="discardBtn" disabled>모두 버리기</button>
         <button class="btn" id="sortNum">숫자순</button>
         <button class="btn" id="sortColor">색깔순</button>
         <button class="btn" id="rulesBtn">룰 보기</button>
@@ -291,7 +291,8 @@
             <li><b>점수</b> 타일 숫자 합 × 10. 4장이면 1.5배, 5장이면 2배, 1장 늘 때마다 0.5배씩 더</li>
             <li><b>콤보</b> 4초 안에 이어서 내면 ×1.25, ×1.5 … 최대 ×2</li>
             <li><b>보너스</b> 손패를 다 비우면 +300점, 새 타일 4장</li>
-            <li><b>감점</b> 조합이 아닌데 내기를 누르면 −30점, 버리기는 장당 −15점 (콤보 끊김)</li>
+            <li><b>감점</b> 조합이 아닌데 내기를 누르면 −30점 (콤보 끊김)</li>
+            <li><b>모두 버리기</b> 손패를 전부 버리고 새 타일 4장을 받아요. 버린 타일 1장마다 −15점, 콤보 끊김</li>
             <li><b>게임 오버</b> 90초가 끝나거나 손패가 20장을 넘으면</li>
             <li><b>타일</b> 1~13 숫자 × 4색 × 2벌, 판마다 새로 섞여요</li>
           </ul>
@@ -330,7 +331,7 @@
   const GAME_ID = "number-combo";
   const COLORS = { r: { name: "빨강", mark: "●" }, b: { name: "파랑", mark: "▲" }, o: { name: "주황", mark: "■" }, k: { name: "검정", mark: "◆" } };
   const CK = Object.keys(COLORS);
-  const DURATION = 90000, HAND_MAX = 20, START_HAND = 8;
+  const DURATION = 90000, HAND_MAX = 20, START_HAND = 8, DISCARD_COST = 15, DISCARD_DRAW = 4;
   const $ = id => document.getElementById(id);
 
   // ── 허브 연결 ──
@@ -480,7 +481,8 @@
     if (!counting) $("score").textContent = score.toLocaleString();
     const ce = $("combo"); ce.textContent = "×" + comboMult(Math.max(1, combo)).toFixed(2).replace(/\.?0+$/, ""); ce.classList.toggle("hot", combo > 1);
     const s = selected(), kind = evalSet(s);
-    playBtn.disabled = !running || s.length === 0; discardBtn.disabled = !running || s.length === 0;
+    playBtn.disabled = !running || s.length === 0; discardBtn.disabled = !running || hand.length === 0;
+    discardBtn.textContent = running && hand.length ? `모두 버리기 −${DISCARD_COST * hand.length}` : "모두 버리기";
     hintEl.classList.toggle("ok", !!kind);
     if (!s.length) hintEl.textContent = "타일을 쓱 밀어서 조합을 내세요";
     else if (kind) {
@@ -625,11 +627,14 @@
     })(t0);
   }
   function discard() {
-    if (!running || paused || swipe || !sel.size) return;
-    const n = sel.size;
-    hand = hand.filter(t => !sel.has(t.id)); sel.clear();
-    score = Math.max(0, score - 15 * n); combo = 0;
-    floatText(`−${15 * n}`, true); render();
+    if (!running || paused || swipe || !hand.length) return;
+    // 손패를 모두 버리고 새 타일을 받음
+    const cost = DISCARD_COST * hand.length;
+    hand = []; sel.clear();
+    score = Math.max(0, score - cost); combo = 0;
+    floatText(`−${cost}`, true);
+    draw(DISCARD_DRAW);
+    if (running) { sortHand(); render(); }
   }
 
   const interval = el => 2600 - 1200 * Math.min(1, el / DURATION);
