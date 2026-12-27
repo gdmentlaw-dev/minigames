@@ -1,4 +1,4 @@
-import { hasHubAuth, hubSessionToken } from "./identity.mjs?v=6fcfd95";
+import { hasHubAuth, hubSessionToken, inLounge, loungePage, loungeSession } from "./identity.mjs?v=lounge1";
 import { cleanProgress, rememberRoom } from "./progress.mjs";
 
 const GAME_ID = "geurim-relay";
@@ -33,6 +33,7 @@ let lobbyTimer;
 let hallRequest = 0;
 let token = "";
 let player;
+let lounge;
 let progress;
 let ready = false;
 let profile;
@@ -77,6 +78,10 @@ function progressKey() { return GAME_ID + "_" + player.id + "_progress"; }
 
 async function saveProgress() {
   progress.updatedAt = Date.now();
+  if (inLounge) {
+    if (!await lounge.save(progress)) throw new Error("Lounge4P에 저장하지 못했어요. 다시 시도해 주세요.");
+    return true;
+  }
   putStored(progressKey(), JSON.stringify(progress));
   const saved = await MiniHub.save(progress);
   if (!saved) status("room-status", "이 기기에는 저장했어요. 다른 기기에서 이어하려면 연결 후 다시 저장해 주세요.", true);
@@ -115,7 +120,7 @@ function renderRanking(result) {
   byId("leaderboard").replaceChildren(...rankings.map((entry) => {
     const row = node("li", undefined, "ranking-row");
     if (entry.rank <= 3) row.classList.add("place-" + entry.rank);
-    const name = entry.name + (entry.id === player.id ? " (나)" : "");
+    const name = entry.name + (entry.id === profile.player.id ? " (나)" : "");
     row.append(node("span", entry.rank + "위", "rank-badge"), node("strong", name), node("span", entry.points + "점", "rank-points"));
     return row;
   }));
@@ -204,7 +209,7 @@ function roomURL(value) {
 }
 
 async function api(path, body, useToken = true) {
-  const headers = { "X-MiniHub-Token": await hubSessionToken() };
+  const headers = { "X-MiniHub-Token": inLounge ? lounge.token : await hubSessionToken() };
   if (useToken && token) headers.Authorization = "Bearer " + token;
   if (body) headers["Content-Type"] = "application/json";
   const response = await fetch(API_BASE + path, {
@@ -250,7 +255,8 @@ function roomOption(room) {
   button.disabled = sending;
   const title = room.title || room.host + " 님의 방";
   const text = node("span", undefined, "room-option-text");
-  text.append(node("strong", title), node("span", room.host + " · " + room.players + "명 참여 · " + room.round + "번째 문제", "room-option-meta"));
+  const label = inLounge ? title + " · " + room.code : title;
+  text.append(node("strong", label), node("span", room.host + " · " + room.players + "명 참여 · " + room.round + "번째 문제", "room-option-meta"));
   button.append(text, node("span", room.published_at ? "맞히러 가기" : "출제 중", "room-option-state"));
   button.setAttribute("aria-label", title + " 입장, " + room.players + "명 참여, " + (room.published_at ? "풀이 중" : "출제 중"));
   item.append(button);
@@ -774,7 +780,7 @@ byId("reroll").addEventListener("click", async () => {
 });
 
 byId("copy").addEventListener("click", async () => {
-  const link = roomURL(code).href;
+  const link = inLounge ? "그림 릴레이 · 대기방 목록에서 " + code + " 선택 " + loungePage : roomURL(code).href;
   try {
     await navigator.clipboard.writeText(link);
     byId("invite").hidden = true;
@@ -921,23 +927,25 @@ byId("delete-room").addEventListener("click", () => void deleteRoom(code, state?
 async function boot() {
   const gameURL = new URL(GAME_URL);
   if (code) gameURL.searchParams.set("room", code);
-  // Lounge4P의 /cgames/는 MiniHub를 교체해 게임 서버가 확인할 세션이 없다.
-  // 현재 게임 창만 공식 주소로 전환하고, 계정 정보는 전달하지 않는다.
-  if (location.pathname.startsWith("/cgames/")) {
-    location.replace(gameURL.href);
+  byId("change-name").hidden = inLounge;
+  if (inLounge && window.parent === window) {
+    location.replace(loungePage);
     return;
   }
   try {
-    MiniHub.onReady((current) => {
-      byId("player-name").textContent = current.name + " 님으로 참여해요";
-    });
-    player = await MiniHub.init(GAME_ID);
+    player = await MiniHub.init(GAME_ID, { askName: !inLounge });
     if (!player?.id || player.id === "offline") throw new Error("공용 사이트에 로그인한 뒤 다시 열어 주세요.");
-    const local = cleanProgress(storedJSON(progressKey(), null), player.id);
-    const remote = cleanProgress(await MiniHub.load(), player.id);
-    progress = local.updatedAt > remote.updatedAt ? local : remote;
+    byId("player-name").textContent = player.name + " 님으로 참여해요";
+    if (inLounge) {
+      lounge = await loungeSession(MiniHub, GAME_ID, player);
+      progress = cleanProgress(lounge.saved, String(player.id));
+    } else {
+      const local = cleanProgress(storedJSON(progressKey(), null), player.id);
+      const remote = cleanProgress(await MiniHub.load(), player.id);
+      progress = local.updatedAt > remote.updatedAt ? local : remote;
+    }
     profile = await api("/me", undefined, false);
-    if (profile.realNameValid) {
+    if (!inLounge && profile.realNameValid) {
       await api("/account/link", { rooms: progress.rooms }, false);
       profile = await api("/me", undefined, false);
     }
@@ -967,6 +975,11 @@ async function boot() {
     }
   } catch (error) {
     byId("room-browser").hidden = true;
+    if (inLounge) {
+      status("entry-status", "Lounge4P 계정에 연결하지 못했어요. 놀이터에서 다시 열어 주세요.", true);
+      status("hall-status", "게임에 연결되면 추천 그림을 볼 수 있어요.");
+      return;
+    }
     const unavailable = !hasHubAuth();
     status("entry-status", unavailable ? "미니게임 로그인을 불러오지 못했어요. 그림 릴레이를 새 창에서 열어 주세요."
       : error.message || "공용 계정에 연결하지 못했어요. 새로고침해 주세요.", true);
