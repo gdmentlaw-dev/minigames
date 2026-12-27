@@ -110,6 +110,27 @@
     100% { opacity: 0; transform: translate(-50%, -26px) scale(.96); }
   }
   .ghost { position: absolute; z-index: 3; pointer-events: none; margin: 0; }
+  /* 칭찬 문구 뒤로 도는 빛줄기 */
+  .rays { position: absolute; z-index: 3; pointer-events: none; width: 340px; height: 340px; left: 50%; top: 24%; margin: -110px 0 0 -170px; border-radius: 50%;
+          background: repeating-conic-gradient(rgba(255, 210, 63, .45) 0 10deg, transparent 10deg 30deg);
+          -webkit-mask: radial-gradient(circle, #000 18%, transparent 68%); mask: radial-gradient(circle, #000 18%, transparent 68%);
+          animation: rays 1.2s ease-out forwards; }
+  @keyframes rays { 0% { opacity: 0; transform: scale(.3) rotate(0); } 25% { opacity: 1; } 100% { opacity: 0; transform: scale(1.3) rotate(80deg); } }
+  /* 낸 자리에서 퍼지는 충격파 고리 */
+  .ring { position: absolute; z-index: 3; pointer-events: none; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%;
+          border: 6px solid var(--lilac); animation: ring .7s ease-out forwards; }
+  .ring.gold { border-color: #ffd23f; animation-delay: .08s; opacity: 0; }
+  @keyframes ring { 0% { opacity: 1; transform: scale(.3); } 100% { opacity: 0; transform: scale(7); border-width: 1px; } }
+  /* 위에서 쏟아지는 색종이 */
+  .confetti { position: absolute; z-index: 4; pointer-events: none; top: -16px; width: 9px; height: 14px; border-radius: 2px; }
+  /* 큰 조합일 때 게임판이 쿵 */
+  .table.quake { animation: quake .38s ease-out, flash .6s ease-out; }
+  @keyframes quake { 0%, 100% { transform: none; } 20% { transform: translate(-5px, 3px) rotate(-.4deg); } 40% { transform: translate(5px, -3px) rotate(.4deg); } 60% { transform: translate(-3px, 2px); } 80% { transform: translate(2px, -1px); } }
+  /* 콤보 남은 시간 막대 */
+  .combo-timer { display: block; height: 5px; margin-top: 4px; border-radius: 99px; background: var(--well-2); overflow: hidden; }
+  .combo-timer i { display: block; height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, #ffd23f, var(--pink)); }
+  #combo.hot { display: inline-block; animation: hot 0.6s ease-in-out infinite alternate; }
+  @keyframes hot { from { transform: scale(1); } to { transform: scale(1.12); text-shadow: 0 0 12px rgba(255, 122, 176, .6); } }
   .spark { position: absolute; z-index: 3; pointer-events: none; width: 10px; height: 10px; border-radius: 50%; }
   .spark.star { border-radius: 2px; transform: rotate(45deg); }
   .table.flash { animation: flash .6s ease-out; }
@@ -146,6 +167,8 @@
   .tile.new { animation: drop .35s ease-out; }
   .tile:focus-visible { outline: 3px solid var(--violet); outline-offset: 3px; }
   @keyframes drop { from { transform: translateY(-24px); opacity: 0; } to { transform: none; opacity: 1; } }
+  /* 손패 위에서는 화면 스크롤 대신 '밀어서 내기'가 되게 */
+  .rack, .rack .tile { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   .rack.shake { animation: shake .3s; }
   @keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
 
@@ -211,7 +234,6 @@
 <body>
 <header class="top">
   <h1>넘버 콤보</h1>
-  <button class="chip icon" id="soundBtn" type="button" aria-label="소리 끄기"></button>
   <button class="chip icon" id="themeBtn" type="button" aria-label="어두운 모드로 바꾸기"></button>
   <button class="chip" id="exitTop">메인으로</button>
 </header>
@@ -221,7 +243,7 @@
       <div class="hud">
         <div class="stat"><span class="lbl">점수</span><span class="val" id="score">0</span></div>
         <div class="stat"><span class="lbl">남은 시간</span><span class="val" id="time">90.0</span></div>
-        <div class="stat"><span class="lbl">콤보</span><span class="val" id="combo">×1</span></div>
+        <div class="stat"><span class="lbl">콤보</span><span class="val"><span id="combo">×1</span></span><span class="combo-timer" aria-hidden="true"><i id="comboTimer"></i></span></div>
       </div>
       <div class="bar" aria-hidden="true"><i id="timebar"></i></div>
       <div class="meter-row">
@@ -229,7 +251,7 @@
         <div class="meter" id="meter" aria-hidden="true"></div>
       </div>
 
-      <div class="hint" id="hint" aria-live="polite">타일을 골라 조합을 만드세요</div>
+      <div class="hint" id="hint" aria-live="polite">타일을 쓱 밀어서 조합을 내세요</div>
       <div class="rack" id="rack" role="group" aria-label="내 손패"></div>
 
       <div class="controls">
@@ -240,7 +262,7 @@
         <button class="btn" id="sortColor">색깔순</button>
         <button class="btn" id="rulesBtn">룰 보기</button>
       </div>
-      <div class="keys">Enter 내기 · Esc 선택 취소 · 4초 안에 연달아 내면 콤보 배율이 올라가요</div>
+      <div class="keys">타일을 쓱 밀고 손을 떼면 바로 내요 · 하나씩 눌러 고르고 내기를 눌러도 돼요<br>Enter 내기 · Esc 선택 취소 · 4초 안에 연달아 내면 콤보 배율이 올라가요</div>
 
       <div class="overlay" id="startOv">
         <div class="panel">
@@ -249,6 +271,7 @@
           <ul class="rules">
             <li><span class="mini" id="exGroup"></span><span><b>그룹</b> 같은 숫자 3~4장, 색은 모두 달라야 해요</span></li>
             <li><span class="mini" id="exRun"></span><span><b>연속</b> 같은 색으로 이어지는 숫자 3장 이상</span></li>
+            <li><span class="mini"></span><span><b>타일을 쓱 밀고 손을 떼면 바로 내요.</b> 하나씩 눌러 고른 뒤 내기를 눌러도 돼요.</span></li>
             <li><span class="mini"></span><span>길게, 큰 숫자로, 빠르게 이어서 낼수록 점수가 커져요. 손패가 20장을 넘으면 끝나요.</span></li>
           </ul>
           <button class="btn primary" id="startBtn">시작하기</button>
@@ -264,10 +287,11 @@
             <li><span class="mini" id="exRun2"></span><span><b>연속</b> 같은 색으로 이어지는 숫자 3장 이상</span></li>
           </ul>
           <ul class="rule-list">
+            <li><b>밀어서 내기</b> 타일을 쓱 밀고 손을 떼면 바로 내요. 조합이 아니면 감점 없이 선택만 남아요</li>
             <li><b>점수</b> 타일 숫자 합 × 10. 4장이면 1.5배, 5장이면 2배, 1장 늘 때마다 0.5배씩 더</li>
             <li><b>콤보</b> 4초 안에 이어서 내면 ×1.25, ×1.5 … 최대 ×2</li>
             <li><b>보너스</b> 손패를 다 비우면 +300점, 새 타일 4장</li>
-            <li><b>감점</b> 조합이 아닌 걸 내면 −30점, 버리기는 장당 −15점 (콤보 끊김)</li>
+            <li><b>감점</b> 조합이 아닌데 내기를 누르면 −30점, 버리기는 장당 −15점 (콤보 끊김)</li>
             <li><b>게임 오버</b> 90초가 끝나거나 손패가 20장을 넘으면</li>
             <li><b>타일</b> 1~13 숫자 × 4색 × 2벌, 판마다 새로 섞여요</li>
           </ul>
@@ -375,14 +399,66 @@
     let e = tileNodes.get(t.id);
     if (!e) {
       e = tileEl(t);
-      // 손가락이 닿는 순간 바로 선택 (떼기 전에 화면이 바뀌어도 놓치지 않음)
-      e.addEventListener("pointerdown", ev => { if (ev.button !== 0) return; ev.preventDefault(); toggleTile(t.id); });
       e.addEventListener("click", ev => { if (ev.detail === 0) toggleTile(t.id); }); // 키보드(스페이스)용
       e.addEventListener("animationend", () => e.classList.remove("new"));
+      e.dataset.id = t.id;
       tileNodes.set(t.id, e);
     }
     return e;
   }
+
+  // ── 밀어서 내기: 타일 위를 쓱 밀어 고르고 손을 떼면 바로 냄 (그냥 누르면 예전처럼 선택/취소) ──
+  let swipe = null; // { pid, x0, y0, x, y, before: 밀기 전 선택, path: 지나간 타일 순서, on: 밀기 시작했는지 }
+  const SWIPE_MIN = 12; // 이만큼(px) 움직이기 전에는 그냥 누른 것으로 봄 (손떨림 방지)
+  function tileIdAt(x, y) {
+    const el = document.elementFromPoint(x, y), t = el && el.closest(".tile");
+    return t && rackEl.contains(t) ? Number(t.dataset.id) : null;
+  }
+  function swipeOver(id) {
+    const p = swipe.path;
+    if (id === null || id === p[p.length - 1]) return false;
+    if (id === p[p.length - 2]) p.pop(); // 되돌아가면 마지막 타일 취소
+    else {
+      const t = hand.find(h => h.id === id);
+      // 색과 숫자가 똑같은 타일은 함께 낼 수 없으니 지나쳐도 고르지 않음
+      if (!t || p.some(q => { const o = hand.find(h => h.id === q); return o && o.n === t.n && o.c === t.c; })) return false;
+      p.push(id);
+    }
+    return true;
+  }
+  function swipeMove(x, y) {
+    if (!swipe.on && Math.hypot(x - swipe.x0, y - swipe.y0) < SWIPE_MIN) return;
+    // 빠르게 밀어도 중간 타일을 놓치지 않게 촘촘히 확인
+    const steps = Math.max(1, Math.ceil(Math.hypot(x - swipe.x, y - swipe.y) / 8));
+    let changed = false;
+    for (let i = 1; i <= steps; i++) changed = swipeOver(tileIdAt(swipe.x + (x - swipe.x) * i / steps, swipe.y + (y - swipe.y) * i / steps)) || changed;
+    swipe.x = x; swipe.y = y;
+    if (changed) { swipe.on = true; sel = new Set([...swipe.before, ...swipe.path]); render(); }
+  }
+  rackEl.addEventListener("pointerdown", ev => {
+    if (ev.button !== 0 || !running || paused) return;
+    ev.preventDefault();
+    const tile = ev.target.closest(".tile"), id = tile ? Number(tile.dataset.id) : null;
+    if (swipe) { if (!swipe.on && id !== null) toggleTile(id); return; } // 두 번째 손가락은 누르기만
+    swipe = { pid: ev.pointerId, x0: ev.clientX, y0: ev.clientY, x: ev.clientX, y: ev.clientY, before: new Set(sel), path: id === null ? [] : [id], on: false };
+    try { rackEl.setPointerCapture(ev.pointerId); } catch (e) {}
+    if (id !== null) toggleTile(id); // 손가락이 닿는 순간 바로 선택
+  });
+  rackEl.addEventListener("pointermove", ev => { if (swipe && ev.pointerId === swipe.pid) swipeMove(ev.clientX, ev.clientY); });
+  rackEl.addEventListener("pointerup", ev => {
+    if (!swipe || ev.pointerId !== swipe.pid) return;
+    swipeMove(ev.clientX, ev.clientY);
+    const { on, path } = swipe; swipe = null;
+    if (on && !evalSet(selected())) {
+      // 미리 골라 둔 타일과 합쳐서 안 되면, 이번에 민 타일만으로 다시 확인
+      if (path.length >= 3) sel = new Set(path);
+    }
+    if (on && evalSet(selected())) play(); else render(); // 조합이 아니면 감점 없이 선택만 남김
+  });
+  rackEl.addEventListener("pointercancel", ev => {
+    if (!swipe || ev.pointerId !== swipe.pid) return;
+    sel = swipe.before; swipe = null; render();
+  });
 
   function render() {
     const nodes = hand.map(t => {
@@ -393,19 +469,20 @@
       return e;
     });
     const cur = rackEl.children;
-    if (cur.length !== nodes.length || nodes.some((n, i) => cur[i] !== n)) rackEl.replaceChildren(...nodes);
+    // 미는 중에는 타일 자리를 바꾸지 않음 (새 타일은 손을 떼면 나타남)
+    if (!swipe && (cur.length !== nodes.length || nodes.some((n, i) => cur[i] !== n))) rackEl.replaceChildren(...nodes);
     const inHand = new Set(hand.map(t => t.id));
     for (const id of tileNodes.keys()) if (!inHand.has(id)) tileNodes.delete(id);
-    newIds.clear();
+    if (!swipe) newIds.clear();
     $("handCount").textContent = hand.length;
     const m = $("meter"); m.replaceChildren();
     for (let i = 0; i < HAND_MAX; i++) { const s = document.createElement("span"); if (i < hand.length) s.className = hand.length >= HAND_MAX - 2 ? "warn" : "on"; m.appendChild(s); }
-    $("score").textContent = score.toLocaleString();
+    if (!counting) $("score").textContent = score.toLocaleString();
     const ce = $("combo"); ce.textContent = "×" + comboMult(Math.max(1, combo)).toFixed(2).replace(/\.?0+$/, ""); ce.classList.toggle("hot", combo > 1);
     const s = selected(), kind = evalSet(s);
     playBtn.disabled = !running || s.length === 0; discardBtn.disabled = !running || s.length === 0;
     hintEl.classList.toggle("ok", !!kind);
-    if (!s.length) hintEl.textContent = "타일을 골라 조합을 만드세요";
+    if (!s.length) hintEl.textContent = "타일을 쓱 밀어서 조합을 내세요";
     else if (kind) {
       const quick = performance.now() - lastPlay < 4000;
       const pts = Math.round(basePoints(s) * comboMult(quick ? combo + 1 : 1));
@@ -424,7 +501,7 @@
   }
 
   function play() {
-    if (!running || paused) return;
+    if (!running || paused || swipe) return;
     const s = selected(); if (!s.length) return;
     const kind = evalSet(s), now = performance.now();
     if (!kind) {
@@ -488,7 +565,36 @@
           { transform: `translate(${Math.cos(ang) * dist * 1.1}px,${Math.sin(ang) * dist + 40}px) scale(.2)`, opacity: 0 }
         ], { duration: 650 + Math.random() * 450, easing: "cubic-bezier(.2,.8,.3,1)" }).onfinish = () => p.remove();
       }
-      tableEl.classList.remove("flash"); void tableEl.offsetWidth; tableEl.classList.add("flash");
+      tableEl.classList.remove("flash", "quake"); void tableEl.offsetWidth;
+      const big = tiles.length >= 5 || combo >= 3 || cleared;
+      tableEl.classList.add(big ? "quake" : "flash");
+      // 충격파 고리
+      for (const cls of ["ring", "ring gold"]) {
+        const r = document.createElement("div"); r.className = cls;
+        r.style.left = cx + "px"; r.style.top = cy + "px";
+        tableEl.appendChild(r); setTimeout(() => r.remove(), 900);
+      }
+      // 빛줄기
+      const rays = document.createElement("div"); rays.className = "rays";
+      tableEl.appendChild(rays); setTimeout(() => rays.remove(), 1250);
+      // 색종이: 4장 이상, 2콤보 이상, 손패 클리어면 위에서 쏟아짐
+      if (tiles.length >= 4 || combo >= 2 || cleared) {
+        const n = Math.min(90, 26 + (tiles.length - 3) * 14 + Math.min(combo, 6) * 8 + (cleared ? 30 : 0));
+        const cols = ["#ff7ab0", "#b69cff", "#ffd23f", "#6fd3a8", "#6fc3ff", "#ff9a5c"];
+        for (let i = 0; i < n; i++) {
+          const c = document.createElement("i"); c.className = "confetti";
+          c.style.left = (Math.random() * box.width) + "px";
+          c.style.background = cols[i % cols.length];
+          if (i % 3 === 0) { c.style.width = c.style.height = "9px"; c.style.borderRadius = "50%"; }
+          tableEl.appendChild(c);
+          const drift = (Math.random() - .5) * 140, spin = (Math.random() - .5) * 1080;
+          c.animate([
+            { transform: "translate(0,0) rotate(0deg)", opacity: 1 },
+            { transform: `translate(${drift}px,${box.height * .9}px) rotate(${spin}deg)`, opacity: .9, offset: .85 },
+            { transform: `translate(${drift * 1.1}px,${box.height + 20}px) rotate(${spin * 1.1}deg)`, opacity: 0 }
+          ], { duration: 1300 + Math.random() * 900, delay: Math.random() * 250, easing: "cubic-bezier(.25,.6,.5,1)", fill: "backwards" }).onfinish = () => c.remove();
+        }
+      }
     }
 
     // 칭찬 문구: 길이에 따라 단계, 콤보면 콤보 배지
@@ -501,48 +607,25 @@
     tableEl.appendChild(b); setTimeout(() => b.remove(), 1200);
     floatText("+" + pts.toLocaleString());
 
+    countUp(score - pts, score);
     const sc = $("score"); sc.classList.remove("bump"); void sc.offsetWidth; sc.classList.add("bump");
     if (combo >= 2) { const st = $("combo").parentElement; st.classList.remove("glow"); void st.offsetWidth; st.classList.add("glow"); }
     try { if (navigator.vibrate) navigator.vibrate(cleared ? [30, 40, 60] : 20 + Math.min(combo, 5) * 8); } catch (e) {}
-    chime(tiles.length, combo, cleared);
   }
 
-  // ── 효과음 (첫 터치 이후에만, 음소거 가능) ──
-  let soundOn = true, actx = null;
-  try { soundOn = localStorage.getItem("number-combo_sound") !== "off"; } catch (e) {}
-  function chime(len, c, cleared) {
-    if (!soundOn) return;
-    try {
-      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-      if (actx.state === "suspended") actx.resume();
-      const base = 523.25 * Math.pow(2, Math.min(c - 1, 8) / 12); // 콤보마다 반음씩 높아짐
-      const steps = cleared ? [0, 4, 7, 12, 16] : [0, 4, 7, 12].slice(0, Math.min(len, 4)).concat(len >= 5 ? [16] : []);
-      const t0 = actx.currentTime;
-      steps.forEach((st, i) => {
-        const o = actx.createOscillator(), g = actx.createGain();
-        o.type = "triangle"; o.frequency.value = base * Math.pow(2, st / 12);
-        const at = t0 + i * 0.07;
-        g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.18, at + 0.015); g.gain.exponentialRampToValueAtTime(0.001, at + 0.32);
-        o.connect(g).connect(actx.destination); o.start(at); o.stop(at + 0.34);
-      });
-    } catch (e) {}
+  // ── 점수가 또르르 올라가는 숫자 애니메이션 ──
+  let counting = false;
+  function countUp(from, to) {
+    const el = $("score"), t0 = performance.now(), dur = 550;
+    counting = true;
+    (function step(now) {
+      const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      el.textContent = Math.round(from + (to - from) * e).toLocaleString();
+      if (k < 1 && counting) requestAnimationFrame(step); else { counting = false; el.textContent = score.toLocaleString(); }
+    })(t0);
   }
-  function paintSoundBtn() {
-    const b = $("soundBtn");
-    b.innerHTML = soundOn
-      ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>'
-      : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 5 6M21 9l-5 6"/></svg>';
-    b.setAttribute("aria-label", soundOn ? "소리 끄기" : "소리 켜기");
-    b.setAttribute("aria-pressed", String(!soundOn));
-  }
-  $("soundBtn").onclick = () => {
-    soundOn = !soundOn;
-    try { localStorage.setItem("number-combo_sound", soundOn ? "on" : "off"); } catch (e) {}
-    paintSoundBtn();
-  };
-  paintSoundBtn();
   function discard() {
-    if (!running || paused || !sel.size) return;
+    if (!running || paused || swipe || !sel.size) return;
     const n = sel.size;
     hand = hand.filter(t => !sel.has(t.id)); sel.clear();
     score = Math.max(0, score - 15 * n); combo = 0;
@@ -555,6 +638,10 @@
     const now = performance.now(), el = now - t0, left = Math.max(0, DURATION - el);
     $("time").textContent = (left / 1000).toFixed(1);
     const bar = $("timebar"); bar.style.transform = `scaleX(${left / DURATION})`; bar.classList.toggle("low", left < 10000);
+    // 콤보 남은 시간: 4초 안에 다음 조합을 내야 콤보가 이어짐
+    const comboLeft = combo > 0 ? Math.max(0, 1 - (now - lastPlay) / 4000) : 0;
+    $("comboTimer").style.width = (comboLeft * 100) + "%";
+    if (combo > 0 && comboLeft === 0) { combo = 0; render(); }
     let drew = false;
     while (running && el >= nextDraw) { draw(1); nextDraw += interval(nextDraw); drew = true; }
     if (!running) return;
@@ -564,7 +651,7 @@
   }
 
   function start() {
-    tileNodes.clear();
+    tileNodes.clear(); counting = false; swipe = null;
     deck = buildDeck(); deckPos = 0; hand = []; sel.clear(); score = 0; combo = 0; lastPlay = -1e9; plays = 0; bestPlay = 0;
     running = true; paused = false; draw(START_HAND); sortHand();
     t0 = performance.now(); nextDraw = interval(0);
@@ -574,7 +661,7 @@
 
   function end(reason) {
     if (!running) return;
-    running = false; sel.clear(); render();
+    running = false; swipe = null; sel.clear(); render();
     $("endReason").textContent = reason;
     $("endScore").textContent = score.toLocaleString() + "점";
     $("endDetail").textContent = `조합 ${plays}번 · 한 번에 최고 +${bestPlay}`;
@@ -615,7 +702,7 @@
 
   // ── 일시정지: 탭을 벗어나거나 룰을 볼 때 ──
   let rulesOpen = false;
-  function pauseGame() { if (!running || paused) return; paused = true; pausedAt = performance.now(); }
+  function pauseGame() { if (!running || paused) return; paused = true; pausedAt = performance.now(); if (swipe) { sel = swipe.before; swipe = null; render(); } }
   function resumeGame() {
     if (!running || !paused || rulesOpen || document.hidden) return;
     const gap = performance.now() - pausedAt;
