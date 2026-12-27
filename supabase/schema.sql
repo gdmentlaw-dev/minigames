@@ -556,12 +556,15 @@ grant execute on function public.ranking_asof(text[], timestamptz) to anon, auth
 grant execute on function public.game_ranking_prev(text)           to anon, authenticated;
 grant execute on function public.overall_ranking_prev(text[])      to anon, authenticated;
 
--- 7) 기간별 랭킹 (오늘 / 이번 주 / 역대) ----------------------
+-- 7) 기간 안에 얻은 점수 랭킹 (오늘 / 이번 주) ------------------
+--  누적 점수 게임(예: 러시아워, 점수 = 지금까지 깬 판의 합)용.
+--  얻은 점수 = 기간 끝 점수 − 기간 시작 직전 점수. 기간 시작 전 기록이 없으면 0부터 센다.
 --  기준은 한국 시간: 오늘 = 자정부터, 이번 주 = 월요일 자정부터.
---  그 기간 안에 낸 기록(score_log) 중 가장 좋은 점수로 순위를 매긴다. 같은 점수면 먼저 낸 사람이 위.
---  p_period: 'today' | 'week' | 'all'
+--  점수가 높을수록 좋은 게임(score_order = 'desc')만 대상. 기간 안에 얻은 점수가 0인 사람은 뺀다.
+--  p_period: 'today' | 'week'
 drop function if exists public.game_ranking_period(text, text, int);
-create or replace function public.game_ranking_period(p_game text, p_period text, p_limit int default 100)
+drop function if exists public.game_gain_ranking(text, text, int);
+create or replace function public.game_gain_ranking(p_game text, p_period text, p_limit int default 100)
 returns table (rank bigint, player_id uuid, name text, avatar smallint, score bigint, achieved_at timestamptz, players bigint)
 language sql
 stable
@@ -572,32 +575,44 @@ as $$
     select case p_period
       when 'today' then date_trunc('day',  now() at time zone 'Asia/Seoul') at time zone 'Asia/Seoul'
       when 'week'  then date_trunc('week', now() at time zone 'Asia/Seoul') at time zone 'Asia/Seoul'
-      else '-infinity'::timestamptz
+      else now()
     end as start_at
   ),
-  per as (
-    select distinct on (l.player_id)
-           l.player_id, l.score, l.achieved_at,
-           case when g.score_order = 'asc' then -l.score else l.score end as k
+  base as (   -- 기간 시작 전까지의 최고 점수 (누적이라 곧 기간 시작 시점의 점수)
+    select l.player_id, max(l.score) as s
     from public.score_log l
     join public.bests b on b.game_id = l.game_id and b.player_id = l.player_id  -- 지워진 기록 제외
-    join public.games g on g.id = l.game_id
+    cross join bounds
+    where l.game_id = p_game and l.achieved_at < bounds.start_at
+    group by l.player_id
+  ),
+  top as (    -- 기간 안에 낸 기록 중 가장 높은 점수 (누적이라 곧 기간 끝 점수)
+    select distinct on (l.player_id) l.player_id, l.score, l.achieved_at
+    from public.score_log l
+    join public.bests b on b.game_id = l.game_id and b.player_id = l.player_id
     cross join bounds
     where l.game_id = p_game and l.achieved_at >= bounds.start_at
-    order by l.player_id, k desc, l.achieved_at asc
+    order by l.player_id, l.score desc, l.achieved_at asc
+  ),
+  gains as (
+    select t.player_id, t.score - coalesce(b.s, 0) as gain, t.achieved_at
+    from top t
+    left join base b on b.player_id = t.player_id
+    where t.score - coalesce(b.s, 0) > 0
+      and exists (select 1 from public.games g where g.id = p_game and g.score_order = 'desc')
   ),
   ranked as (
-    select per.*, rank() over (order by per.k desc) as rnk, count(*) over () as cnt
-    from per
+    select g.*, rank() over (order by g.gain desc) as rnk, count(*) over () as cnt
+    from gains g
   )
-  select r.rnk, r.player_id, p.name, p.avatar, r.score, r.achieved_at, r.cnt
+  select r.rnk, r.player_id, p.name, p.avatar, r.gain, r.achieved_at, r.cnt
   from ranked r
   join public.players p on p.id = r.player_id
   order by r.rnk, r.achieved_at
   limit p_limit;
 $$;
 
-grant execute on function public.game_ranking_period(text, text, int) to anon, authenticated;
+grant execute on function public.game_gain_ranking(text, text, int) to anon, authenticated;
 
 notify pgrst, 'reload schema';  -- 함수 모양이 바뀌었으니 API가 바로 알아채게
 

@@ -236,18 +236,30 @@
         d.bests[game.id] ||= {};
         const prev = d.bests[game.id][pid]?.score ?? null;
         const improved = prev === null || (g.order === "asc" ? score < prev : score > prev);
-        if (improved) d.bests[game.id][pid] = { score, at: new Date().toISOString() };
+        if (improved) {
+          d.bests[game.id][pid] = { score, at: new Date().toISOString() };
+          (d.log ||= {})[game.id] ||= [];
+          d.log[game.id].push({ pid, score, at: d.bests[game.id][pid].at });   // 온라인 score_log와 같은 역할 (기간 랭킹용)
+        }
         save(d);
         return { improved, previous: prev, best: improved ? score : prev };
       },
       async getGameRanking(gid, limit = 100) { return rows(db(), gid).slice(0, limit); },
-      // 로컬 모드: 저장소에는 사람별 현재 최고 기록만 있어서, 달성 시각이 기간 안인 사람만 거른다 (온라인의 정확한 기간 최고와 조금 다를 수 있음)
-      async getPeriodRanking(gid, period, limit = 100) {
+      // 기간 안에 얻은 점수 (누적 점수 게임용: 기간 끝 점수 − 기간 시작 직전 점수). 높을수록 좋은 게임만
+      async getGainRanking(gid, period, limit = 100) {
         const d = db(), from = periodStartMs(period);
-        const list = Object.entries(d.bests[gid] || {})
-          .filter(([, b]) => Date.parse(b.at) >= from)
-          .map(([pid, b]) => ({ game_id: gid, player_id: pid, name: d.players[pid]?.name || "?", avatar: d.players[pid]?.avatar ?? null, score: b.score, achieved_at: b.at }));
-        return rankGame(list, d.games[gid]?.order || "desc").slice(0, limit);
+        if ((d.games[gid]?.order || "desc") !== "desc") return [];
+        const base = new Map(), top = new Map();
+        for (const e of d.log?.[gid] || []) {
+          if (Date.parse(e.at) < from) base.set(e.pid, Math.max(base.get(e.pid) ?? 0, e.score));
+          else if (!top.has(e.pid) || e.score > top.get(e.pid).score) top.set(e.pid, e);
+        }
+        const list = [];
+        for (const [pid, t] of top) {
+          const gain = t.score - (base.get(pid) ?? 0);
+          if (gain > 0) list.push({ game_id: gid, player_id: pid, name: d.players[pid]?.name || "?", avatar: d.players[pid]?.avatar ?? null, score: gain, achieved_at: t.at });
+        }
+        return rankGame(list, "desc").slice(0, limit);
       },
       async getMyGameEntry(gid) { const d = db(); return rows(d, gid).find((r) => r.player_id === pidOf(d)) || null; },
       async getMyBests() {
@@ -307,9 +319,9 @@
         if (!pid) return null;
         return must(await sb.from("game_ranking").select("*").eq("game_id", gid).eq("player_id", pid).maybeSingle());
       },
-      // period: 'today' | 'week' | 'all' (DB 함수 game_ranking_period, supabase/schema.sql)
-      async getPeriodRanking(gid, period, limit = 100) {
-        return must(await sb.rpc("game_ranking_period", { p_game: gid, p_period: period, p_limit: limit }));
+      // 기간 안에 얻은 점수 (DB 함수 game_gain_ranking, supabase/schema.sql). period: 'today' | 'week'
+      async getGainRanking(gid, period, limit = 100) {
+        return must(await sb.rpc("game_gain_ranking", { p_game: gid, p_period: period, p_limit: limit }));
       },
       async getMyBests() {
         if (!pid) return {};
@@ -767,8 +779,8 @@
     listGames,
     loadGame,
     getGameRanking: async (id, limit) => { await init(gameId); return store.getGameRanking(id, limit); },
-    // 기간별 랭킹 (한국 시간): 'today' 오늘(자정부터) | 'week' 이번 주(월요일 자정부터) | 'all' 역대. 기간 안의 최고 점수로 순위
-    getPeriodRanking: async (id, period, limit) => { await init(gameId); return store.getPeriodRanking(id, period, limit); },
+    // 기간 안에 얻은 점수 랭킹 (한국 시간): 'today' 오늘(자정부터) | 'week' 이번 주(월요일 자정부터). 누적 점수 게임용
+    getGainRanking: async (id, period, limit) => { await init(gameId); return store.getGainRanking(id, period, limit); },
     getMyGameEntry: async (id) => { await init(gameId); return store.getMyGameEntry(id); },
     getMyBests: async () => { await init(gameId); return store.getMyBests(); },
     getOverall: async (ids, limit) => { await init(gameId); return store.getOverall(ids, limit); },

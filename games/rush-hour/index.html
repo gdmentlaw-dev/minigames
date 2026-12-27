@@ -153,9 +153,9 @@
     <p class="desc">차를 밀어서 <b style="color:var(--red-text)">빨간 차</b>를 오른쪽 출구로 빼내세요.<br>이동 횟수가 적을수록 좋은 기록이에요!<br>많이 헤매면 💡힌트가 열려요.<br>조작: 차를 끌기 (마우스/터치)</p>
     <div id="rk" class="rk-box">
       <div class="rk-tabs">
-        <button type="button" class="rk-tab on" data-p="today">오늘</button>
-        <button type="button" class="rk-tab" data-p="week">이번 주</button>
-        <button type="button" class="rk-tab" data-p="all">역대</button>
+        <button type="button" class="rk-tab on" data-p="today">오늘 얻은 점수</button>
+        <button type="button" class="rk-tab" data-p="week">이번 주 얻은 점수</button>
+        <button type="button" class="rk-tab" data-p="all">역대 총점</button>
       </div>
       <ol id="rk-list" class="rk-list"></ol>
     </div>
@@ -727,9 +727,10 @@
     const msg = (t) => { list.innerHTML = ""; const li = document.createElement("li"); li.className = "msg"; li.textContent = t; list.appendChild(li); };
     msg("불러오는 중…");
     try {
-      const rows = await MiniHub.getPeriodRanking(GAME_ID, period, 5);
+      // 오늘/이번 주: 그 기간에 얻은 점수 (누적 점수에서 기간 시작 전 점수를 뺀 값). 역대: 지금까지의 총점
+      const rows = period === "all" ? await MiniHub.getGameRanking(GAME_ID, 5) : await MiniHub.getGainRanking(GAME_ID, period, 5);
       if (seq !== rkSeq) return;                       // 그 사이 다른 탭을 눌렀으면 무시
-      if (!rows || !rows.length) return msg(period === "today" ? "오늘 아직 기록이 없어요" : period === "week" ? "이번 주 기록이 아직 없어요" : "아직 기록이 없어요");
+      if (!rows || !rows.length) return msg(period === "today" ? "오늘 아직 얻은 점수가 없어요" : period === "week" ? "이번 주 얻은 점수가 아직 없어요" : "아직 기록이 없어요");
       list.innerHTML = "";
       for (const r of rows) {
         const li = document.createElement("li");
