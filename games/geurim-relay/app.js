@@ -1,4 +1,4 @@
-import { hasHubAuth, hubSessionToken } from "./identity.mjs";
+import { hasHubAuth, hubSessionToken } from "./identity.mjs?v=6fcfd95";
 import { cleanProgress, rememberRoom } from "./progress.mjs";
 
 const GAME_ID = "geurim-relay";
