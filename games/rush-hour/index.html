@@ -400,7 +400,26 @@
     lastSubmitted = t;
     const r = await MiniHub.submitScore(t);
     if (r && r.rank) myRank = r.rank;
+    if (r && r.improved) todayToast();   // 기록 알림 뒤에 오늘 점수·등수 알림 (기다리지 않는다)
     return r;
+  }
+
+  // 놀이터의 "오늘 랭킹"에서 내 줄을 찾아, 기록 알림 아래에 알림을 하나 더 띄운다
+  async function todayToast() {
+    if (!inLounge || !me) return;
+    try {
+      const mine = (await loungeRanking("day")).find((x) => String(x.player_id) === String(me.id));
+      // 기록 알림과 같은 자리·모양이 되도록 SDK의 알림 상자에 덧붙인다
+      const box = [...document.querySelectorAll("body > *, html > *")]
+        .map((e) => e.shadowRoot && e.shadowRoot.querySelector(".toasts")).find(Boolean);
+      if (!mine || !box) return;
+      const el = document.createElement("div");
+      el.className = "toast";
+      el.innerHTML = `📅 오늘 추가 점수 <b>+${Number(mine.score).toLocaleString("ko-KR")}점</b> · 오늘 <b>${Number(mine.rank)}등</b>`;
+      box.appendChild(el);
+      setTimeout(() => el.classList.add("out"), 5000);
+      setTimeout(() => el.remove(), 5400);
+    } catch {}
   }
 
   // ---------- 판 고르기 ----------
