@@ -130,20 +130,6 @@
   #c-nexts .new { position: absolute; top: -8px; right: -8px; background: #dc3b2a; color: #fff; font-size: 11px;
                  font-weight: 900; letter-spacing: .5px; padding: 2px 6px; border-radius: 3px; }
   #c-big { font-size: 34px; font-weight: 800; color: var(--green); }
-  /* 시작 화면 기간별 랭킹 (오늘 / 이번 주 / 역대) */
-  .rk-box { width: 100%; max-width: 320px; background: var(--card, rgba(255,255,255,.06)); border-radius: 12px; padding: 10px 12px; }
-  .rk-tabs { display: flex; gap: 6px; margin-bottom: 8px; }
-  .rk-tab { flex: 1; border: 0; border-radius: 8px; padding: 6px 0; font: inherit; font-size: 13px; font-weight: 700;
-            background: transparent; color: var(--sub); cursor: pointer; }
-  .rk-tab.on { background: var(--amber); color: #2b313b; }
-  .rk-list { list-style: none; margin: 0; padding: 0; height: 180px; overflow-y: auto; position: relative; text-align: left; }
-  .rk-list li { display: flex; align-items: center; gap: 8px; padding: 4px 6px; font-size: 14px; text-align: left; border-radius: 8px; }
-  .rk-list li.me { background: rgba(255,200,61,.28); box-shadow: inset 0 0 0 2px var(--amber); }
-  .rk-list .no { flex: 0 0 24px; font-weight: 800; color: var(--gold); text-align: center; }
-  .rk-list .av { flex: 0 0 22px; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; }
-  .rk-list .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
-  .rk-list .sc { flex: 0 0 auto; min-width: 76px; text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }
-  .rk-list .msg { color: var(--sub); justify-content: center; }
 </style>
 </head>
 <body>
@@ -153,14 +139,6 @@
     <h1 class="logo"><span class="car-l">🚗</span> rush hour <span class="car-r">🚗</span></h1>
     <p class="hello" id="hello">&nbsp;</p>
     <p class="desc">차를 밀어서 <b style="color:var(--red-text)">빨간 차</b>를 오른쪽 출구로 빼내세요.<br>이동 횟수가 적을수록 좋은 기록이에요!<br>많이 헤매면 💡힌트가 열려요.<br>조작: 차를 끌기 (마우스/터치)</p>
-    <div id="rk" class="rk-box">
-      <div class="rk-tabs">
-        <button type="button" class="rk-tab on" data-p="today">오늘 얻은 점수</button>
-        <button type="button" class="rk-tab" data-p="week">이번 주 얻은 점수</button>
-        <button type="button" class="rk-tab" data-p="all">역대 총점</button>
-      </div>
-      <ol id="rk-list" class="rk-list"></ol>
-    </div>
     <button class="btn" id="btn-start">시작</button>
     <button class="btn sub" id="btn-exit1">놀이터로</button>
     <button class="btn sub small theme" type="button" aria-label="어두운 모드로 바꾸기"></button>
@@ -175,7 +153,6 @@
     <div id="grid"></div>
     <div class="row">
       <button class="btn sub small" id="btn-exit2">놀이터로</button>
-      <button class="btn sub small" id="btn-rank">랭킹</button>
       <button class="btn sub small theme" type="button" aria-label="어두운 모드로 바꾸기"></button>
       <button class="btn sub small snd" type="button" aria-label="소리 끄기"></button>
     </div>
@@ -721,61 +698,17 @@
     }, 450);
   }
 
-  // ---------- 시작 화면: 기간별 랭킹 (오늘 / 이번 주 / 역대, 상위 5명) ----------
-  let rkPeriod = "today", rkSeq = 0;
-  async function loadRank(period) {
-    rkPeriod = period;
-    const seq = ++rkSeq, list = $("rk-list");
-    document.querySelectorAll(".rk-tab").forEach((b) => b.classList.toggle("on", b.dataset.p === period));
-    const msg = (t) => { list.innerHTML = ""; const li = document.createElement("li"); li.className = "msg"; li.textContent = t; list.appendChild(li); };
-    msg("불러오는 중…");
-    try {
-      // 오늘/이번 주: 그 기간에 얻은 점수 (누적 점수에서 기간 시작 전 점수를 뺀 값). 역대: 지금까지의 총점
-      // 목록은 스크롤로 전부 볼 수 있게 상위 100명까지 받는다 (내 줄을 찾아 보여주기 위해)
-      const rows = period === "all" ? await MiniHub.getGameRanking(GAME_ID, 100) : await MiniHub.getGainRanking(GAME_ID, period, 100);
-      if (seq !== rkSeq) return;                       // 그 사이 다른 탭을 눌렀으면 무시
-      if (!rows || !rows.length) return msg(period === "today" ? "오늘 아직 얻은 점수가 없어요" : period === "week" ? "이번 주 얻은 점수가 아직 없어요" : "아직 기록이 없어요");
-      list.innerHTML = "";
-      for (const r of rows) {
-        const li = document.createElement("li");
-        li.dataset.pid = r.player_id;
-        const no = document.createElement("span"); no.className = "no"; no.textContent = r.rank;
-        const av = document.createElement("span"); av.className = "av"; av.innerHTML = MiniHub.avatar(r, 22);
-        const nm = document.createElement("span"); nm.className = "nm"; nm.textContent = r.name;
-        const sc = document.createElement("span"); sc.className = "sc"; sc.textContent = Number(r.score).toLocaleString("ko-KR") + "점";
-        li.append(no, av, nm, sc);
-        list.appendChild(li);
-      }
-      markMine(true);                                  // 내 줄 하이라이트 + 그 줄까지 스크롤
-    } catch {
-      if (seq === rkSeq) msg("랭킹을 불러오지 못했어요");
-    }
-  }
-  // 내 줄(me.id와 같은 player_id)을 하이라이트하고, 목록 안에서 그 줄이 가운데 오도록 스크롤 (페이지는 움직이지 않음)
-  function markMine(scroll) {
-    const list = $("rk-list"), mine = me && me.id;
-    list.querySelectorAll("li.me").forEach((el) => el.classList.remove("me"));
-    if (!mine) return;
-    const el = [...list.querySelectorAll("li")].find((li) => li.dataset.pid === mine);
-    if (!el) return;
-    el.classList.add("me");
-    if (scroll) list.scrollTop = el.offsetTop - (list.clientHeight - el.offsetHeight) / 2;
-  }
-  document.querySelectorAll(".rk-tab").forEach((b) => (b.onclick = () => loadRank(b.dataset.p)));
-
   // ---------- 시작 ----------
   $("btn-start").onclick = renderSelect;
-  $("btn-rank").onclick = () => { show("s-start"); loadRank(rkPeriod); };   // 랭킹이 있는 첫 화면으로 (최신 기록으로 다시 불러옴)
   $("btn-exit1").onclick = $("btn-exit2").onclick = () => MiniHub.exit();
 
   async function main() {
     MiniHub.init(GAME_ID);
-    MiniHub.onReady((p) => { me = p; $("hello").textContent = p.name + "님"; markMine(true); });
+    MiniHub.onReady((p) => { me = p; $("hello").textContent = p.name + "님"; });
     try { levels = (await (await fetch("./levels.json")).json()).levels;
       levels.forEach((l, i) => { if (l.no == null) l.no = i + 1; });
       levels.sort((a, b) => a.no - b.no); }
     catch { $("hello").textContent = "레벨 데이터를 불러오지 못했어요"; return; }
-    loadRank(rkPeriod);                                     // 시작 화면 랭킹은 로그인을 기다리지 않고 바로 표시 (공개 랭킹)
     const saved = await MiniHub.load();                     // 진행 저장은 로그인이 끝날 때까지 기다린다
     best = (saved && saved.best) || {};
     if (saved && saved.best && saved.v !== 2) {          // 예전 기록(출구로 나가는 1수를 더해서 셌음)을 새 방식으로 변환
