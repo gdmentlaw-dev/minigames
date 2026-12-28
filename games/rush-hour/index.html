@@ -130,7 +130,7 @@
   #c-nexts .new { position: absolute; top: -8px; right: -8px; background: #dc3b2a; color: #fff; font-size: 11px;
                  font-weight: 900; letter-spacing: .5px; padding: 2px 6px; border-radius: 3px; }
   #c-big { font-size: 34px; font-weight: 800; color: var(--green); }
-  /* 시작 화면 랭킹 (놀이터의 오늘 / 이번 주) */
+  /* 시작 화면 랭킹 (놀이터의 오늘 / 이번 주 / 역대) */
   .rk-box { width: 100%; max-width: 320px; background: var(--card, rgba(255,255,255,.06)); border-radius: 12px; padding: 10px 12px; }
   .rk-box[hidden] { display: none; }
   .rk-tabs { display: flex; gap: 6px; margin-bottom: 8px; }
@@ -158,6 +158,7 @@
       <div class="rk-tabs">
         <button type="button" class="rk-tab on" data-p="day">오늘 랭킹</button>
         <button type="button" class="rk-tab" data-p="week">이번 주 랭킹</button>
+        <button type="button" class="rk-tab" data-p="all">역대 랭킹</button>
       </div>
       <ol id="rk-list" class="rk-list"></ol>
     </div>
@@ -174,6 +175,7 @@
     <p id="summary"></p>
     <div id="grid"></div>
     <div class="row">
+      <button class="btn sub small" id="btn-home">첫화면</button>
       <button class="btn sub small" id="btn-exit2">놀이터로</button>
       <button class="btn sub small theme" type="button" aria-label="어두운 모드로 바꾸기"></button>
       <button class="btn sub small snd" type="button" aria-label="소리 끄기"></button>
@@ -720,7 +722,7 @@
     }, 450);
   }
 
-  // ---------- 시작 화면: 놀이터(Lounge4P)의 오늘 / 이번 주 랭킹 ----------
+  // ---------- 시작 화면: 놀이터(Lounge4P)의 오늘 / 이번 주 / 역대 랭킹 ----------
   // 놀이터가 끼워 주는 SDK에는 기간 랭킹 함수가 없어서, 놀이터 화면에 직접 "ranking + period"를 부탁한다.
   const inLounge = location.origin === "https://lounge4p-arcade.kms25kms.workers.dev" && window.parent !== window;
   const LOUNGE = (() => {
@@ -758,7 +760,7 @@
     try {
       const rows = await loungeRanking(period);
       if (seq !== rkSeq) return;                       // 그 사이 다른 탭을 눌렀으면 무시
-      if (!rows || !rows.length) return msg(period === "day" ? "오늘 기록이 아직 없어요" : "이번 주 기록이 아직 없어요");
+      if (!rows || !rows.length) return msg(period === "day" ? "오늘 기록이 아직 없어요" : period === "week" ? "이번 주 기록이 아직 없어요" : "아직 기록이 없어요");
       list.innerHTML = "";
       for (const r of rows) {
         const li = document.createElement("li");
@@ -788,6 +790,7 @@
 
   // ---------- 시작 ----------
   $("btn-start").onclick = renderSelect;
+  $("btn-home").onclick = () => { show("s-start"); if (inLounge) loadRank(rkPeriod); };   // 랭킹 있는 첫 화면으로 (다시 불러옴)
   $("btn-exit1").onclick = $("btn-exit2").onclick = () => MiniHub.exit();
 
   async function main() {
