@@ -758,14 +758,14 @@
       levels.forEach((l, i) => { if (l.no == null) l.no = i + 1; });
       levels.sort((a, b) => a.no - b.no); }
     catch { $("hello").textContent = "레벨 데이터를 불러오지 못했어요"; return; }
-    const saved = await MiniHub.load();
+    loadRank(rkPeriod);                                     // 시작 화면 랭킹은 로그인을 기다리지 않고 바로 표시 (공개 랭킹)
+    const saved = await MiniHub.load();                     // 진행 저장은 로그인이 끝날 때까지 기다린다
     best = (saved && saved.best) || {};
     if (saved && saved.best && saved.v !== 2) {          // 예전 기록(출구로 나가는 1수를 더해서 셌음)을 새 방식으로 변환
       for (const k of Object.keys(best)) best[k] = Math.max(1, best[k] - 1);
       saveProgress();
     }
     lastSubmitted = clearedCount() > 0 ? score() : null;   // 이미 기록된 점수는 다시 보내지 않음
-    loadRank(rkPeriod);                                     // 시작 화면 진입 시 오늘 랭킹 표시
   }
   main();
 })();

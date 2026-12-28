@@ -624,6 +624,11 @@
       : Promise.resolve();
   }
 
+  // 저장소 연결만 한 번 한다 (로그인 창은 안 띄움). 랭킹 조회처럼 공개 정보를 읽는 함수가 로그인을 기다리지 않게 하려고 따로 뺀 것
+  let storePromise = null;
+  function storeUp() {
+    return (storePromise ||= (async () => { await domReady(); await store.init(); })());
+  }
   function init(id, opts = {}) {
     if (readyPromise) return readyPromise;
     gameId = id ? String(id) : null;
@@ -634,7 +639,7 @@
         if (!game) console.error(`[MiniHub] games/${gameId}/game.json 이 없거나 잘못돼서 점수를 저장할 수 없습니다`);
       }
       try {
-        await store.init();
+        await storeUp();
       } catch (e) {
         console.error("[MiniHub] 서버 연결 실패", e);
         toast("⚠ 랭킹 서버에 연결하지 못했어요. 기록이 저장되지 않아요", 6000);
@@ -778,15 +783,16 @@
     // 랭킹 조회 (허브 페이지·게임 안 순위 표시용)
     listGames,
     loadGame,
-    getGameRanking: async (id, limit) => { await init(gameId); return store.getGameRanking(id, limit); },
+    // 랭킹 조회는 로그인을 기다리지 않는다 (공개 정보). 내 기록을 읽을 때만 pid가 있으면 쓴다
+    getGameRanking: async (id, limit) => { await storeUp(); return store.getGameRanking(id, limit); },
     // 기간 안에 얻은 점수 랭킹 (한국 시간): 'today' 오늘(자정부터) | 'week' 이번 주(월요일 자정부터). 누적 점수 게임용
-    getGainRanking: async (id, period, limit) => { await init(gameId); return store.getGainRanking(id, period, limit); },
-    getMyGameEntry: async (id) => { await init(gameId); return store.getMyGameEntry(id); },
-    getMyBests: async () => { await init(gameId); return store.getMyBests(); },
-    getOverall: async (ids, limit) => { await init(gameId); return store.getOverall(ids, limit); },
-    getMyOverall: async (ids) => { await init(gameId); return store.getMyOverall(ids); },
-    getGameRankingPrev: async (id) => { await init(gameId); return store.getGameRankingPrev(id); }, // 직전 순위 [{player_id, rank}] 또는 null
-    getOverallPrev: async (ids) => { await init(gameId); return store.getOverallPrev(ids); },
+    getGainRanking: async (id, period, limit) => { await storeUp(); return store.getGainRanking(id, period, limit); },
+    getMyGameEntry: async (id) => { await storeUp(); return store.getMyGameEntry(id); },
+    getMyBests: async () => { await storeUp(); return store.getMyBests(); },
+    getOverall: async (ids, limit) => { await storeUp(); return store.getOverall(ids, limit); },
+    getMyOverall: async (ids) => { await storeUp(); return store.getMyOverall(ids); },
+    getGameRankingPrev: async (id) => { await storeUp(); return store.getGameRankingPrev(id); }, // 직전 순위 [{player_id, rank}] 또는 null
+    getOverallPrev: async (ids) => { await storeUp(); return store.getOverallPrev(ids); },
 
     // 표시 도우미
     avatar: avatarSvg,           // MiniHub.avatar(player 또는 순위표 한 줄, 크기px) → 얼굴 그림(SVG 글자)
