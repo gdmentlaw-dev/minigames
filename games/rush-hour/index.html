@@ -233,6 +233,10 @@
   function fit() {
     const s = Math.min(innerWidth / 360, innerHeight / 640);
     stage.style.transform = `scale(${s})`;
+    // 첫 화면은 640 높이에 가두지 않고 실제 화면 높이를 다 쓴다. 그래도 넘치면 스크롤
+    const extra = Math.max(0, innerHeight / s - 640) / 2;
+    const start = document.getElementById("s-start");
+    start.style.top = start.style.bottom = -extra + "px";
   }
   addEventListener("resize", fit); fit();
 
