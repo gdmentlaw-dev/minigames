@@ -34,7 +34,12 @@
   .screen { position: absolute; inset: 0; display: none; flex-direction: column;
             align-items: center; padding: 24px 18px; text-align: center; gap: 14px; }
   .screen.on { display: flex; }
-  #s-start { justify-content: center; gap: 18px; }
+  /* 첫 화면: 내용이 화면보다 길면 위아래로 스크롤. 짧으면 가운데 정렬 (위아래 margin auto) */
+  #s-start { gap: 14px; overflow-y: auto; touch-action: pan-y; scrollbar-width: none; }
+  #s-start::-webkit-scrollbar { display: none; }
+  #s-start > * { flex-shrink: 0; }
+  #s-start > :first-child { margin-top: auto; }
+  #s-start > :last-child { margin-bottom: auto; }
   h1 { font-size: 40px; font-weight: 800; }
   h2 { font-size: 24px; font-weight: 800; }
   /* 로고: 초록 도로 표지판 */
@@ -137,7 +142,8 @@
   .rk-tab { flex: 1; border: 0; border-radius: 8px; padding: 6px 0; font: inherit; font-size: 13px; font-weight: 700;
             background: transparent; color: var(--sub); cursor: pointer; }
   .rk-tab.on { background: var(--amber); color: #2b313b; }
-  .rk-list { list-style: none; margin: 0; padding: 0; height: 150px; overflow-y: auto; position: relative; text-align: left; }
+  .rk-note { margin: 0 0 6px; font-size: 12px; color: var(--sub); text-align: center; }
+  .rk-list { list-style: none; margin: 0; padding: 0; height: 150px; overflow-y: auto; position: relative; text-align: left; touch-action: pan-y; }
   .rk-list li { display: flex; align-items: center; gap: 8px; padding: 4px 6px; font-size: 14px; text-align: left; border-radius: 8px; }
   .rk-list li.me { background: rgba(255,200,61,.28); box-shadow: inset 0 0 0 2px var(--amber); }
   .rk-list .no { flex: 0 0 24px; font-weight: 800; color: var(--gold); text-align: center; }
@@ -160,6 +166,7 @@
         <button type="button" class="rk-tab" data-p="week">이번 주 랭킹</button>
         <button type="button" class="rk-tab" data-p="all">역대 랭킹</button>
       </div>
+      <p id="rk-note" class="rk-note"></p>
       <ol id="rk-list" class="rk-list"></ol>
     </div>
     <button class="btn" id="btn-start">시작</button>
@@ -230,8 +237,18 @@
   }
   addEventListener("resize", fit); fit();
 
-  function show(id) {
+  // 화면이 깊어질 때마다 기록(history)을 하나씩 쌓아서, 화면 왼쪽 위 뒤로가기(←)가 이전 화면으로 가게 한다
+  //   첫 화면(0) → stages(1) → 플레이(2)
+  const DEPTH = { "s-start": 0, "s-select": 1, "s-play": 2 };
+  const depth = () => (history.state && history.state.rush) || 0;
+  function switchScreen(id) {
     document.querySelectorAll(".screen").forEach((e) => e.classList.toggle("on", e.id === id));
+  }
+  function show(id) {
+    switchScreen(id);
+    const to = DEPTH[id], from = depth();
+    for (let d = from + 1; d <= to; d++) history.pushState({ rush: d }, "");
+    if (to < from) history.go(to - from);
   }
 
   // ---------- 밝은 모드 / 어두운 모드 ----------
@@ -362,7 +379,7 @@
 
   // 내 순위: 서버의 랭킹표에서 내 등수를 찾아 stages 화면에 보여준다 (stages 화면을 열 때 1번 조회)
   let me = null, myRank = null;
-  const rankText = () => (myRank ? ` (${myRank}등)` : "");
+  const rankText = () => (myRank ? ` (역대 ${myRank}등)` : "");
   async function refreshRank() {
     if (!me || clearedCount() === 0) return;
     try {
@@ -756,6 +773,7 @@
     const seq = ++rkSeq, list = $("rk-list");
     document.querySelectorAll(".rk-tab").forEach((b) => b.classList.toggle("on", b.dataset.p === period));
     const msg = (t) => { list.innerHTML = ""; const li = document.createElement("li"); li.className = "msg"; li.textContent = t; list.appendChild(li); };
+    $("rk-note").textContent = period === "day" ? "오늘 추가한 점수 기준" : period === "week" ? "이번 주에 추가한 점수 기준" : "지금까지의 총점 기준";
     msg("불러오는 중…");
     try {
       const rows = await loungeRanking(period);
@@ -768,7 +786,7 @@
         const no = document.createElement("span"); no.className = "no"; no.textContent = r.rank;
         const av = document.createElement("span"); av.className = "av"; av.innerHTML = MiniHub.avatar(r, 22);
         const nm = document.createElement("span"); nm.className = "nm"; nm.textContent = r.name;
-        const sc = document.createElement("span"); sc.className = "sc"; sc.textContent = Number(r.score).toLocaleString("ko-KR") + "점";
+        const sc = document.createElement("span"); sc.className = "sc"; sc.textContent = (period === "all" ? "" : "+") + Number(r.score).toLocaleString("ko-KR") + "점";
         li.append(no, av, nm, sc);
         list.appendChild(li);
       }
@@ -790,8 +808,18 @@
 
   // ---------- 시작 ----------
   $("btn-start").onclick = renderSelect;
-  $("btn-home").onclick = () => { show("s-start"); if (inLounge) loadRank(rkPeriod); };   // 랭킹 있는 첫 화면으로 (다시 불러옴)
-  $("btn-exit1").onclick = $("btn-exit2").onclick = () => MiniHub.exit();
+  function goStart() { switchScreen("s-start"); if (inLounge) loadRank(rkPeriod); }   // 랭킹 있는 첫 화면 (다시 불러옴)
+  $("btn-home").onclick = () => { if (depth()) history.go(-depth()); else goStart(); };
+  addEventListener("popstate", () => {
+    if (depth() === 0) goStart();
+    else if (depth() === 1) renderSelect();
+  });
+  // 놀이터로: 놀이터도 "뒤로가기"로 나가기 때문에, 쌓아 둔 기록을 먼저 되돌린 뒤에 나간다
+  $("btn-exit1").onclick = $("btn-exit2").onclick = () => {
+    if (!depth()) return MiniHub.exit();
+    addEventListener("popstate", () => MiniHub.exit(), { once: true });
+    history.go(-depth());
+  };
 
   async function main() {
     MiniHub.init(GAME_ID);
