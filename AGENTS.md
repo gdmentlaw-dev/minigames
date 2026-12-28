@@ -58,7 +58,7 @@ MiniHub.submitScore(점수);           // 한 판이 끝날 때마다 정확히 
   // r = { score, improved, previous, best, rank, players }  (저장 실패 시 null)
   // 알림을 끄려면 MiniHub.submitScore(점수, { toast: false })
   ```
-- (선택) `MiniHub.exit()` → 메인페이지로 이동. "메인으로" 버튼에 쓰면 좋다.
+- (선택) `MiniHub.exit()` → 메인페이지로 이동. "놀이터로" 버튼에 쓰면 좋다.
 - (선택) 게임 안에서 순위표를 보여주고 싶으면 `await MiniHub.getGameRanking("<게임ID>", 10)`
   → `[{ rank, name, score, ... }]`
 - (선택) 내 최고 기록 표시: `await MiniHub.getMyBest()` → 숫자 또는 null (최고 기록은 SDK가 이미 서버에 저장한다)
@@ -134,7 +134,7 @@ await MiniHub.save({ stage: stage, cleared: [1, 2, 3] });   // → true(성공) 
 ## 권장 사항 (안 지켜도 랭킹은 동작)
 
 - 휴대폰에서도 플레이 가능하게 (터치 조작, 화면 크기에 맞춤)
-- 흐름: 시작화면 → 플레이 → 게임오버(점수, 다시하기, 메인으로)
+- 흐름: 시작화면 → 플레이 → 게임오버(점수, 다시하기, 놀이터로)
 - 터치/클릭 전 소리 자동재생 금지, 음소거 버튼
 - 공통 색: 배경 `#16132e`, 카드 `#231f45`, 강조 `#ffc83d`, 보조 `#7c6cf0`, 글자 `#f4f2ff`
 - 공통 폰트: Pretendard
