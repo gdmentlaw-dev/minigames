@@ -181,7 +181,7 @@
     <p id="summary"></p>
     <div id="grid"></div>
     <div class="row">
-      <button class="btn sub small" id="btn-home">첫화면</button>
+      <button class="btn sub small" id="btn-home">랭킹</button>
       <button class="btn sub small" id="btn-exit2">놀이터로</button>
       <button class="btn sub small theme" type="button" aria-label="어두운 모드로 바꾸기"></button>
       <button class="btn sub small snd" type="button" aria-label="소리 끄기"></button>
@@ -835,11 +835,10 @@
     if (depth() === 0) goStart();
     else if (depth() === 1) renderSelect();
   });
-  // 놀이터로: 놀이터도 "뒤로가기"로 나가기 때문에, 쌓아 둔 기록을 먼저 되돌린 뒤에 나간다
+  // 놀이터로: 놀이터가 주는 exit()는 "뒤로가기"라서, 놀이터 화면 자체를 놀이터 메인으로 이동시킨다
   $("btn-exit1").onclick = $("btn-exit2").onclick = () => {
-    if (!depth()) return MiniHub.exit();
-    addEventListener("popstate", () => MiniHub.exit(), { once: true });
-    history.go(-depth());
+    if (!inLounge) return MiniHub.exit();
+    try { window.top.location.href = LOUNGE + "/play"; } catch { MiniHub.exit(); }
   };
 
   async function main() {
