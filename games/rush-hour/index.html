@@ -223,6 +223,7 @@
   const GAME_ID = "rush-hour";
   const N = 6, CELL = 54;
   const COLORS = ["#e9762b", "#2fa8bd", "#2f6fd0", "#f0ae1e", "#8656d0", "#249e6c", "#d9507f", "#8cb82e"];
+  const COLOR_NAMES = ["주황", "하늘색", "파란", "노란", "보라", "초록", "분홍", "연두"];   // COLORS와 같은 순서
   const $ = (id) => document.getElementById(id);
 
   let levels = [];
@@ -463,6 +464,7 @@
     cur = { level: l, cars: l.cars.map((c) => ({ x: c[0], y: c[1], len: c[2], h: c[3] === "h" })),
             moves: 0, hist: [], done: false,
             peak: keep ? keep.peak : 0, elapsed: keep ? keep.elapsed : 0, used: keep ? keep.used : 0,
+            told: keep ? keep.told : new Set(),
             hintStage: 0, hintText: "", lastEarned: 0, flashUntil: 0 };
     cur.lastEarned = earnedHints();
     $("clear").classList.remove("on");
@@ -478,8 +480,8 @@
   const earnedHints = () => Math.min(HINT_MAX, movesEarned() + timeEarned());
   const fmtTime = (s) => { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
 
-  // 지금 상태에서 빨간 차를 빼내는 가장 짧은 길(BFS)의 첫 수. 차 하나를 원하는 만큼 미는 것이 1수.
-  function solveNext() {
+  // 지금 상태에서 빨간 차를 빼내는 가장 짧은 길(BFS). 차 하나를 원하는 만큼 미는 것이 1수.
+  function solvePath() {
     const cars = cur.cars, n = cars.length;
     const enc = (p) => p.reduce((k, v) => k * N + v, 0);
     const start = cars.map((c) => (c.h ? c.x : c.y));
@@ -503,9 +505,9 @@
               if (seen.has(k)) continue;
               seen.set(k, { prev: pk, i, from: p[i], to: q });
               if (np[0] === N - 2) {                  // 도착: 거꾸로 따라가 첫 수를 찾는다
-                let node = seen.get(k), first = node;
-                while (node) { first = node; node = seen.get(node.prev); }
-                return first;
+                const path = [];
+                for (let node = seen.get(k); node; node = seen.get(node.prev)) path.unshift(node);
+                return path;
               }
               next.push(np);
             }
@@ -515,6 +517,46 @@
       queue = next;
     }
     return null;
+  }
+
+  // 1단계 힌트: 풀이를 바로 알려주지 않고, 푸는 데 도움이 되는 팁을 만든다. { i(깜빡일 차), text }
+  function makeTips(path) {
+    const cars = cur.cars, pos = (c) => (c.h ? c.x : c.y);
+    const name = (i) => `${COLOR_NAMES[i % COLORS.length]} 차`;
+    const times = cars.map((_, i) => path.filter((m) => m.i === i).length);
+    const tips = [], add = (i, text) => tips.push({ i, text });
+    if (path.length === 1) add(0, "이제 빨간 차가 나갈 수 있어요!");
+
+    // 움직이고 싶게 생겼지만 안 건드려도 되는 차 (지금 빈칸이 가장 많은 차)
+    let idle = -1, room = 0;
+    for (let i = 1; i < cars.length; i++) {
+      if (times[i]) continue;
+      const [lo, hi] = range(i), space = hi - lo;
+      if (space > room) { idle = i; room = space; }
+    }
+    if (idle > 0) add(idle, `${name(idle)}는 안 움직여도 돼요`);
+
+    // 빨간 차 앞길을 막은 차가 결국 어느 쪽으로 비켜야 하는지
+    const red = cars[0];
+    for (let i = 1; i < cars.length; i++) {
+      const c = cars[i];
+      if (c.h || c.x < red.x + red.len || c.y > red.y || c.y + c.len <= red.y) continue;
+      const moves = path.filter((m) => m.i === i);
+      if (!moves.length) continue;
+      const to = moves[moves.length - 1].to;
+      if (to === pos(c)) continue;
+      const down = to > pos(c), end = down ? to === N - c.len : to === 0;
+      add(i, `${name(i)}는 ${down ? "아래" : "위"}${end ? " 끝까지" : "쪽으로"} 비켜야 해요`);
+    }
+
+    if (path.some((m) => m.i === 0 && m.to < m.from)) add(0, "빨간 차를 뒤로 빼야 길이 열려요");
+
+    const most = times.reduce((a, t, i) => (i && t > times[a] ? i : a), 1);
+    if (times[most] > 1) add(most, `열쇠는 ${name(most)}! 여러 번 움직여요`);
+    const once = times.findIndex((t, i) => i && t === 1);
+    if (once > 0) add(once, `${name(once)}는 딱 한 번만 옮기면 돼요`);
+    if (!tips.length) add(path[0].i, `${name(path[0].i)}를 눈여겨보세요`);
+    return tips;
   }
 
   function clearHint() {
@@ -528,18 +570,26 @@
     if (!cur || cur.done) return;
     if (earnedHints() - cur.used <= 0) { cur.flashUntil = 0; refreshHud(true); return; }
     if (cur.hintStage >= 3) return;                   // 이미 마지막 단계를 보여주는 중이면 힌트를 더 쓰지 않는다
-    const mv = solveNext();
+    const path = solvePath(), mv = path && path[0];
     if (!mv) { cur.hintText = "힌트를 찾지 못했어요"; refreshHud(); return; }
     cur.used++; sfx.hint();
     const st = Math.min(3, cur.hintStage + 1);
     clearHint();
     cur.hintStage = st;
-    // 1단계: 움직일 차 / 2단계: 방향과 칸 수 / 3단계: 도착 자리(점선)
+    // 1단계: 팁 / 2단계: 움직일 차의 방향과 칸 수 / 3단계: 도착 자리(점선)
+    if (st === 1) {
+      const tips = makeTips(path);
+      const tip = tips.find((t) => !cur.told.has(t.text)) || tips[0];   // 아직 안 알려준 팁부터
+      cur.told.add(tip.text);
+      cur.cars[tip.i].el.classList.add("hl-move");                     // 같은 색 차가 여러 대라 깜빡임으로 짚어준다
+      cur.hintText = "💡 " + tip.text;
+      refreshHud();
+      return;
+    }
     const c = cur.cars[mv.i], n = Math.abs(mv.to - mv.from);
     const dir = c.h ? (mv.to < mv.from ? "왼쪽으로" : "오른쪽으로") : (mv.to < mv.from ? "위로" : "아래로");
     c.el.classList.add("hl-move");
-    if (st === 1) cur.hintText = mv.i === 0 ? "💡 먼저 빨간 차를 움직여야 해요" : "💡 깜빡이는 차를 먼저 움직여 보세요";
-    else if (st === 2) cur.hintText = `💡 ${mv.i === 0 ? "빨간 차를" : "깜빡이는 차를"} ${dir} ${n}칸`;
+    if (st === 2) cur.hintText = `💡 ${mv.i === 0 ? "빨간 차를" : "깜빡이는 차를"} ${dir} ${n}칸`;
     else {
       const g = document.createElement("div");
       g.className = "ghost";
