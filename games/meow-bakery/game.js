@@ -530,10 +530,10 @@
     setImg(ch, { panic: 'chef-back-panic', work: 'chef-back-work', '': 'chef-back' }[mode]); ch.className = 'pass ' + mode;
     // 버튼
     const empty = isEmpty();
-    $('adBtn').lastElementChild.textContent = `광고 ${AD_COST / 10}만`;
     $('adBtn').classList.toggle('off', !empty || g.money < AD_COST); $('clownBtn').classList.toggle('off', !empty);
     const lonely = g.empty > 0.8 && g.clown <= 0;
     $('wind').hidden = !lonely; $('clownBtn').classList.toggle('call', lonely); $('adBtn').classList.toggle('call', lonely && g.money >= AD_COST);
+    $('hand1').hidden = !(lonely && g.money >= AD_COST); $('hand2').hidden = !lonely; // 또잉또잉 손가락
     $('queue').hidden = !g.crowd; if (g.crowd) $('queue').textContent = `밖에 줄 선 손님 ${g.crowd}마리`;
     if (g.clown > 0) { const b2 = $('street').querySelector('.left i'); if (b2) b2.style.transform = `scaleX(${g.clown / CLOWN_TIME})`; }
     // 손님
@@ -675,7 +675,7 @@
   function resume() { $('panel').hidden = true; G.paused = false; G.last = performance.now(); }
   function goHome() { if (window.MiniHub && window.MiniHub.exit) window.MiniHub.exit(); else startCard(); }
   function clearStage() {
-    $('customers').innerHTML = ''; $('fx').innerHTML = ''; FX.clear(); closeChase(); ['banner', 'toast', 'ad', 'wind', 'smoke', 'gauge', 'queue'].forEach((i) => { $(i).hidden = true; });
+    $('customers').innerHTML = ''; $('fx').innerHTML = ''; FX.clear(); closeChase(); ['banner', 'toast', 'ad', 'wind', 'smoke', 'gauge', 'queue', 'hand1', 'hand2'].forEach((i) => { $(i).hidden = true; });
     $('stage').classList.remove('peak'); $('hud').classList.remove('hurry'); street(false);
   }
   function start() {
@@ -712,6 +712,8 @@
     on(b, () => tapIng(i)); $('shelf').append(b);
   });
   for (let i = 0; i < 4; i += 1) { const b = document.createElement('button'); b.className = 'slot'; on(b, () => tapRack(i)); $('rack').append(b); }
+  $('adBtn').lastElementChild.innerHTML = `광고<small>(${AD_COST / 10}만원)</small>`;
+  ['hand1', 'hand2'].forEach((id) => { if ($(id)) return; const i = document.createElement('img'); i.id = id; i.className = 'hand'; i.src = './img/point.svg'; i.alt = ''; i.hidden = true; $('stage').insertBefore(i, $('fx')); });
   FX.attach($('spark')); $('chase').addEventListener('pointerdown', () => { if (performance.now() - chaseAt > 600) closeChase(); }); // 누르면 바로 넘어가요
   on($('mixer'), tapMixer); on($('oven'), tapOven); on($('trash'), tapTrash); on($('adBtn'), tapAd); on($('clownBtn'), tapClown);
   on($('book'), () => { if (live()) pauseCard(true); });

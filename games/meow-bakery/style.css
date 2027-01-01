@@ -121,6 +121,10 @@ img{display:block;-webkit-user-drag:none;pointer-events:none}
 .shout{position:absolute;left:50%;top:620px;transform:translateX(-50%) rotate(-3deg);white-space:nowrap;background:#F46F8D;color:#fff;border:9px solid #fff;box-shadow:0 0 0 7px #8A5238;border-radius:34px;font-size:56px;line-height:1;padding:24px 38px 20px;animation:stamp .35s cubic-bezier(.3,1.7,.6,1)}
 .left{position:absolute;left:150px;top:50px;width:600px;height:34px;border:7px solid #8A5238;border-radius:20px;background:#fff;overflow:hidden}
 .left i{display:block;height:100%;background:#FFD84D;transform-origin:0 50%}
+#adBtn svg{width:48px;height:48px;margin-bottom:0}
+#adBtn small{display:block;font-size:21px;line-height:1.05;white-space:nowrap}
+.hand{position:absolute;top:1040px;width:92px;height:115px;z-index:4;pointer-events:none;transform-origin:50% 100%;animation:boing .62s cubic-bezier(.4,0,.5,1) infinite}
+#hand1{left:623px}#hand2{left:771px;animation-delay:.16s}
 /* 재료 */
 #shelf button{position:absolute;top:1306px;width:180px;height:290px}
 #shelf img{position:absolute}
@@ -185,6 +189,7 @@ img{display:block;-webkit-user-drag:none;pointer-events:none}
 @keyframes chout{to{transform:translateY(-12%);opacity:0}}
 @keyframes spin{to{rotate:360deg}}
 @keyframes slam{from{transform:scale(2.6);opacity:0}}
+@keyframes boing{0%,100%{transform:translateY(8px) scale(1.16,.82)}22%{transform:translateY(-10px) scale(.92,1.1)}50%{transform:translateY(-40px) scale(1)}80%{transform:translateY(-4px) scale(.94,1.08)}}
 @keyframes sayin{from{transform:translateX(-50%) scale(.5);opacity:0}}
 @keyframes fadein{from{opacity:0}}
 @keyframes show{to{opacity:1}}
