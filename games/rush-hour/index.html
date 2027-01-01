@@ -127,6 +127,9 @@
   #c-nexts { display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
   #c-nexts .btn { position: relative; }
   #c-nexts { gap: 18px; }
+  #c-nexts .main { font-size: 24px; padding: 18px 28px; min-width: 250px; }   /* 다음 레벨: 가장 큰 버튼 */
+  #c-nexts .others { display: flex; gap: 10px; justify-content: center; }
+  #c-nexts .others .btn { font-size: 13px; padding: 9px 12px; min-width: 0; }
   #c-nexts .tip { position: absolute; top: -13px; left: 12px; background: #fff; color: #2b313b; font-size: 11px; font-weight: 800;
                   padding: 2px 8px; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,.3); white-space: nowrap; pointer-events: none; }
   #c-nexts .tip::after { content: ""; position: absolute; left: 10px; bottom: -4px; width: 8px; height: 8px; background: #fff;
@@ -134,7 +137,8 @@
   #c-nexts .st { color: var(--gold); margin-right: 8px; letter-spacing: 1px; }
   #c-nexts .new { position: absolute; top: -8px; right: -8px; background: #dc3b2a; color: #fff; font-size: 11px;
                  font-weight: 900; letter-spacing: .5px; padding: 2px 6px; border-radius: 3px; }
-  #c-big { font-size: 34px; font-weight: 800; color: var(--green); }
+  #c-big { font-size: 34px; font-weight: 800; color: var(--green); text-align: center; }
+  #c-big small { display: block; font-size: 17px; color: var(--ink); }
   /* 시작 화면 랭킹 (놀이터의 오늘 / 이번 주 / 역대) */
   .rk-box { width: 100%; max-width: 320px; background: var(--card, rgba(255,255,255,.06)); border-radius: 12px; padding: 10px 12px; }
   .rk-box[hidden] { display: none; }
@@ -752,33 +756,44 @@
   $("c-list").onclick = renderSelect;
   $("c-retry").onclick = () => startLevel(cur.level.id);
   // 다음 레벨 고르기 (점수가 없는 레벨 = 아직 안 깬 레벨)
-  //  1) 점수가 없는 레벨: 방금 깬 번호와 가장 가까운 것 (같은 거리면 앞쪽)
+  //  1) 점수가 없는 레벨: 방금 깬 번호 뒤에서 가장 가까운 것, 뒤에 없으면 앞에서 가장 가까운 것
   //  2) 다 깼다면 만점이 아닌 레벨  3) 그것도 없으면 아무 레벨
   //     2·3은 방금 깬 번호 다음부터 차례대로(끝이면 처음으로) → 같은 레벨만 빙글빙글 돌지 않게
-  //  난이도(★1~3)별로 하나씩 골라, 클리어 화면에 난이도별 "다음 레벨" 버튼을 보여준다
+  //  클리어 화면: 큰 버튼은 같은 난이도의 다음 레벨(그 난이도를 다 깼으면 다음 난이도), 나머지 난이도는 작은 버튼
   const nextTarget = (pool) => {
     const no = cur.level.no;
     const notPerfect = (l) => best[l.id] != null && best[l.id] > l.min;
     const closer = (a, b) => Math.abs(a.no - no) - Math.abs(b.no - no) || b.no - a.no;
     const nearest = (list) => [...list].sort(closer)[0];
     const following = (list) => list.find((l) => l.no > no) || list[0];   // list는 번호 순
-    return nearest(pool.filter((l) => best[l.id] == null))
+    const blank = pool.filter((l) => best[l.id] == null);
+    return blank.find((l) => l.no > no) || nearest(blank)
         || following(pool.filter(notPerfect))
         || following(pool);
   };
   function renderNexts() {
-    const box = $("c-nexts");
+    const box = $("c-nexts"), here = diff(cur.level);
     box.innerHTML = "";
-    for (let d = 1; d <= 3; d++) {
-      const nx = nextTarget(levels.filter((l) => diff(l) === d && l.id !== cur.level.id));
-      if (!nx) continue;
+    const picks = [1, 2, 3].map((d) => ({ d, nx: nextTarget(levels.filter((l) => diff(l) === d && l.id !== cur.level.id)) }))
+      .filter((p) => p.nx);
+    if (!picks.length) return;
+    // 큰 버튼 난이도: 안 깬 레벨이 남은 곳을 지금 난이도 → 더 어려운 쪽 → 더 쉬운 쪽 순으로 찾는다
+    const main = [here, here + 1, here + 2, here - 1, here - 2]
+      .map((d) => picks.find((p) => p.d === d && best[p.nx.id] == null)).find(Boolean)
+      || picks.find((p) => p.d === here) || picks[0];
+    const button = (p, cls, label) => {
       const b = document.createElement("button");
-      b.className = "btn";
-      const tip = ["더쉽게", "쉽게", "이대로", "더어렵게", "더더어렵게"][d - diff(cur.level) + 2];   // 방금 깬 레벨과의 난이도 차이
-      b.innerHTML = `<span class="tip">${tip}</span><span class="st">${stars(d)}</span>level ${nx.no} →` + (best[nx.id] == null ? '<span class="new">NEW</span>' : "");
-      b.onclick = () => startLevel(nx.id);
-      box.appendChild(b);
-    }
+      b.className = cls;
+      const tip = ["더쉽게", "쉽게", "이대로", "더어렵게", "더더어렵게"][p.d - here + 2];   // 방금 깬 레벨과의 난이도 차이
+      b.innerHTML = `<span class="tip">${tip}</span><span class="st">${stars(p.d)}</span>${label}` + (best[p.nx.id] == null ? '<span class="new">NEW</span>' : "");
+      b.onclick = () => startLevel(p.nx.id);
+      return b;
+    };
+    box.appendChild(button(main, "btn main", `level ${main.nx.no} →`));
+    const row = document.createElement("div");
+    row.className = "others";
+    picks.filter((p) => p !== main).forEach((p) => row.appendChild(button(p, "btn sub", `level ${p.nx.no}`)));
+    box.appendChild(row);
   }
 
   async function win() {
@@ -794,7 +809,7 @@
     const before = score();            // 이번 판 반영 전 총점
     if (improved) { best[l.id] = mv; await saveProgress(); }
     setTimeout(async () => {
-      $("c-big").textContent = mv === l.min ? "✓ 최소 이동 클리어!" : "클리어!";
+      $("c-big").innerHTML = `<small>level ${l.no}</small>` + (mv === l.min ? "✓ 최소 이동 클리어!" : "클리어!");
       const gain = stagePts(l, best[l.id]) - (prev != null ? stagePts(l, prev) : 0);   // 이 판에서 새로 늘어난 점수
       let t = `${mv}번 이동 <span class="minb">최소 ${l.min}번</span><br>${stars(diff(l))} 최대 ${diff(l) * 100}점<br>` +
         `<b style="color:var(--gold)">${gain > 0 ? gain + "점 추가" : "점수 갱신 없음"}</b>`;
