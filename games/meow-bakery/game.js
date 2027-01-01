@@ -210,7 +210,7 @@
     d.style.left = x + 'px'; d.style.top = y + 'px'; $('fx').append(d); setTimeout(() => d.remove(), 1200);
   }
   function fly(n, x0, y0, x1, y1) {
-    const d = document.createElement('div'); d.innerHTML = img(n, '', 'width="110" height="110"'); d.className = 'fly';
+    const d = document.createElement('div'); d.innerHTML = `<img src="${n.includes('/') ? n : src(n)}" alt="" width="110" height="110">`; d.className = 'fly';
     d.style.left = x0 - 55 + 'px'; d.style.top = y0 - 55 + 'px'; $('fx').append(d); void d.offsetWidth;
     d.style.transform = `translate(${x1 - x0}px,${y1 - y0}px) scale(.6)`; setTimeout(() => d.remove(), 290);
   }
@@ -309,29 +309,31 @@
     let s = G.sel;
     if (s < 0) s = G.rack.findIndex((it) => it && it.q === 'ok' && c.want.some((w) => !w.done && w.k === it.k));
     if (s < 0) {
-      toast(G.rack.some((it) => it && it.q === 'sponge') && c.want.some((w) => !w.done && w.k === 'cake') ? '케익에 딸기를 올려 주세요!' : '줄 수 있는 빵이 없어요');
+      toast(G.rack.some(Boolean) ? '줄 빵을 먼저 누르고 손님을 눌러요' : '줄 수 있는 빵이 없어요');
       return;
     }
     const it = G.rack[s];
     const w = c.want.find((x) => !x.done && x.k === it.k);
     G.sel = -1;
-    if (it.q === 'sponge') { toast('케익에 딸기를 올려 주세요!'); drawRack(); return; }
-    if (!w) { c.left -= c.wait * 0.12; G.combo = 0; sfx.bad(); toast('이거 안 시켰는데요?'); drawRack(); return; }
+    const awful = it.q === 'raw' || it.q === 'burnt' || it.q === 'fail';
+    if (!w && !awful) { c.left -= c.wait * 0.12; G.combo = 0; sfx.bad(); toast('이거 안 시켰는데요?'); drawRack(); return; }
     G.rack[s] = null; drawRack();
-    fly(artOf(it), 346 + s * 99, 820, cx(c), 620);
-    if (it.q !== 'ok') {
-      const back = MENU[it.k].price + c.paid; // 먼저 받은 돈까지 환불
+    fly(srcOf(it), 346 + s * 99, 820, cx(c), 620);
+    if (awful) { // 못 먹을 걸 주면 환불
+      const back = MENU[(w || c.want.find((x) => !x.done)).k].price + c.paid; // 먼저 받은 돈까지 환불
       angryLeave(c, '너나 먹어!', back);
       return;
     }
     w.done = true;
     c.el.querySelector(`[data-k="${it.k}"]:not(.done)`).classList.add('done');
-    G.combo += 1; G.bestCombo = Math.max(G.bestCombo, G.combo); G.sold += 1;
-    let pay = MENU[it.k].price;
-    if (c.left / c.wait > 0.55) pay += 1;              // 빨리 주면 팁
+    const bald = it.q === 'sponge'; // 딸기 없는 딸기케익: 받아는 주는데 반값에 연속 기록 끝
+    if (bald) { G.combo = 0; shout(c, '딸기 어디 갔어?'); sfx.bad(); } else G.combo += 1;
+    G.bestCombo = Math.max(G.bestCombo, G.combo); G.sold += 1;
+    let pay = bald ? MENU[it.k].price / 2 : MENU[it.k].price;
+    if (!bald && c.left / c.wait > 0.55) pay += 1;              // 빨리 주면 팁
     if (c.type === 'rude') pay += 5;                   // 진상을 잘 달래면 수고비 5,000원
-    if (G.combo % 5 === 0) { pay += 3; banner(`${G.combo}연속 성공! +3,000원`, 1100); }
-    if (G.combo % VIP_EVERY === 0 && G.t > 12) { G.vip += 1; G.spawn = Math.min(G.spawn, 0.6); }
+    if (G.combo && G.combo % 5 === 0) { pay += 3; banner(`${G.combo}연속 성공! +3,000원`, 1100); }
+    if (G.combo && G.combo % VIP_EVERY === 0 && G.t > 12) { G.vip += 1; G.spawn = Math.min(G.spawn, 0.6); }
     const all = c.want.every((x) => x.done);
     if (all && c.type === 'group') pay += 8;
     if (all && c.type === 'picky') pay += 3;
@@ -339,7 +341,7 @@
     if (G.peak > 0) pay *= G.mult;
     addMoney(pay); c.paid += pay; if (!all) { sfx.coin(); float(cx(c), 500, `+${won(pay)}`); }
     if (all) {
-      leave(c, 'happy'); coins(c.paid);
+      if (bald) { leave(c, 'angry'); float(cx(c), 690, `+${won(pay)}`); } else { leave(c, 'happy'); coins(c.paid); }
       if (c.type === 'rude') { // 진상이 사라지면 기다리던 손님들 기분이 풀려요
         G.cust.forEach((o) => { if (o && o !== c && !o.gone) { o.left = Math.min(o.wait, o.left + o.wait * 0.25); float(cx(o), 700, '속 시원~'); } });
         toast('진상 처리 성공! 수고비 +5,000원');
@@ -349,6 +351,7 @@
 
   // ---------- 조리 ----------
   const live = () => G && G.on && !G.paused && G.clown <= 0;
+  const srcOf = (it) => (it.q === 'fail' ? './img/dough-fail.svg' : src(artOf(it)));
   const artOf = (it) => (it.q === 'ok' ? MENU[it.k].final : `${MENU[it.k].art}-${it.q}`);
   function tapIng(i) {
     if (!live()) return;
@@ -364,7 +367,11 @@
   function tapMixer() {
     if (!live() || G.mix) return;
     if (G.dough) {
-      if (G.dough === 'fail') { toast('망한 반죽이에요. 버리기를 눌러요'); sfx.bad(); return; }
+      if (G.dough === 'fail') { // 망한 반죽도 접시에 꺼내서 손님한테 줄 수 있어요 (추천은 안 해요)
+        const s = G.rack.indexOf(null);
+        if (s < 0) { toast('접시가 꽉 찼어요!'); return; }
+        G.rack[s] = { k: '', q: 'fail' }; G.dough = null; G.bowl = []; sfx.bad(); toast('망한 반죽... 줄까요, 버릴까요?'); drawBowl(); drawRack(); return;
+      }
       if (G.oven) { toast('오븐이 아직 차 있어요'); return; }
       fly(G.dough === 'choco' ? 'dough-choco' : 'dough', 130, 960, 750, 950);
       G.oven = { k: G.dough, t: 0, at: performance.now(), rang: false, burnt: false }; G.dough = null; sfx.tap(); drawBowl(); return;
@@ -398,7 +405,7 @@
     if (!live()) return;
     if (G.sel >= 0) { G.rack[G.sel] = null; G.sel = -1; sfx.tap(); drawRack(); return; }
     if (G.dough || G.bowl.length) { if (G.mix) return; G.dough = null; G.bowl = []; sfx.tap(); drawBowl(); return; }
-    const bad = G.rack.findIndex((it) => it && (it.q === 'burnt' || it.q === 'raw'));
+    const bad = G.rack.findIndex((it) => it && (it.q === 'burnt' || it.q === 'raw' || it.q === 'fail'));
     if (bad >= 0) { G.rack[bad] = null; sfx.tap(); drawRack(); return; }
     toast('버릴 빵을 먼저 눌러요');
   }
@@ -439,8 +446,8 @@
   }
   function drawRack() {
     [...$('rack').children].forEach((el, i) => {
-      const it = G.rack[i]; el.innerHTML = it ? img(artOf(it)) : ''; el.classList.toggle('sel', G.sel === i);
-      el.setAttribute('aria-label', it ? `${MENU[it.k].name}${{ ok: '', raw: ' (덜 익음)', burnt: ' (탐)', sponge: ' (딸기 필요)' }[it.q]}` : '빈 접시');
+      const it = G.rack[i]; el.innerHTML = it ? `<img src="${srcOf(it)}" alt="">` : ''; el.classList.toggle('sel', G.sel === i);
+      el.setAttribute('aria-label', it ? `${it.k ? MENU[it.k].name : '망한 반죽'}${{ fail: '', ok: '', raw: ' (덜 익음)', burnt: ' (탐)', sponge: ' (딸기 필요)' }[it.q]}` : '빈 접시');
       el.dataset.q = it ? `${it.k}:${it.q}` : '';
     });
   }
@@ -456,7 +463,7 @@
     setImg($('mixer').firstElementChild, g.mix ? 'mixer-on' : g.dough ? 'mixer-ready' : 'mixer-empty');
     $('mixer').classList.toggle('run', !!g.mix);
     const mp = $('mixer').lastElementChild;
-    if (g.mix) pill(mp, '섞는 중'); else if (g.dough === 'fail') pill(mp, '망한 반죽', 'red');
+    if (g.mix) pill(mp, '섞는 중'); else if (g.dough === 'fail') pill(mp, '망한 반죽 꺼내기', 'red');
     else if (g.dough) pill(mp, `${MENU[g.dough].name} 굽기`, g.oven ? '' : 'go'); else if (g.bowl.length) pill(mp, '섞기', 'go'); else pill(mp, '');
     // 오븐
     const b = o ? MENU[o.k].bake : 0; const burn = !!o && o.t > b + OK_TIME; const done = !!o && !burn && o.t >= b;
@@ -486,7 +493,7 @@
       if (!c || c.gone) return;
       const r = Math.max(0, c.left / c.wait); c.barEl.firstElementChild.style.transform = `scaleX(${r})`;
       c.el.classList.toggle('wait', !!jam && c !== jam); c.barEl.classList.toggle('low', r < 0.3); c.barEl.classList.toggle('mid', r >= 0.3 && r < 0.6); face(c, r < 0.3 ? 'angry' : 'wait');
-      const s = g.sel >= 0 ? g.rack[g.sel] : null; c.el.classList.toggle('can', !!s && c.want.some((w) => !w.done && w.k === s.k));
+      const s = g.sel >= 0 ? g.rack[g.sel] : null; c.el.classList.toggle('can', !!s && (!s.k || c.want.some((w) => !w.done && w.k === s.k)));
     });
   }
 
@@ -545,7 +552,7 @@
   function pauseCard(book) {
     if (!G || !G.on || G.paused) return;
     G.paused = true;
-    show(`<h2>${book ? '레시피' : '잠깐 멈췄어요'}</h2>${recipes()}<ul class="tips"><li>재료를 잘못 섞으면 <b>망한 반죽</b>이 돼요. 버리기로 비워요</li><li>빵을 누르고 버리기를 누르면 그 빵만 버려요</li><li>가게가 <b>텅 비었을 때</b> 손님을 모을 수 있어요</li><li><b>광고</b>: 5만 원을 내면 손님이 몰리고 25초 동안 수입 3배</li><li><b>호객</b>: 무료! 거리에서 6초 동안 춤춰요. 오븐은 계속 돌아가요</li><li><b>진상 손님</b>이 오면 진상부터 줘야 해요! 잘 달래면 수고비 5,000원, 놓치면 벌금</li><li><b>10번 연속 성공</b>하면 단골 VIP가 와서 2배로 내요</li><li><b>턱시도 고양이</b>는 딸기케익만 먹어요</li></ul>
+    show(`<h2>${book ? '레시피' : '잠깐 멈췄어요'}</h2>${recipes()}<ul class="tips"><li>재료를 잘못 섞으면 <b>망한 반죽</b>이 돼요. 버리기를 누르거나... 손님에게 줘도 돼요</li><li>빵을 누르고 <b>손님</b>을 누르면 뭐든 줄 수 있어요. 딸기 없는 케익은 반값!</li><li>가게가 <b>텅 비었을 때</b> 손님을 모을 수 있어요</li><li><b>광고</b>: 5만 원을 내면 손님이 몰리고 25초 동안 수입 3배</li><li><b>호객</b>: 무료! 거리에서 6초 동안 춤춰요. 오븐은 계속 돌아가요</li><li><b>진상 손님</b>이 오면 진상부터 줘야 해요! 잘 달래면 수고비 5,000원, 놓치면 벌금</li><li><b>10번 연속 성공</b>하면 단골 VIP가 와서 2배로 내요</li><li><b>턱시도 고양이</b>는 딸기케익만 먹어요</li></ul>
       <button class="btn" id="go">계속하기</button>${book ? '' : '<div class="two"><button class="btn sub" id="music2"></button><button class="btn sub" id="mute2"></button></div><button class="btn sub" id="quit">장사 끝내기</button>'}`);
     $('go').onclick = resume;
     if (!book) { $('quit').onclick = closeCard; $('mute2').onclick = toggleMute; $('music2').onclick = toggleMusic; drawMute(); }
@@ -627,6 +634,6 @@
   document.addEventListener('contextmenu', (e) => e.preventDefault());
   // 그림 미리 받아 두기 (처음 바뀔 때 깜빡이지 않게)
   [...CATS.flatMap((c) => ['wait', 'happy', 'angry'].map((f) => `${c}-${f}`)), 'sunglasses', ...KINDS.flatMap((k) => [`${MENU[k].art}-raw`, `${MENU[k].art}-burnt`, MENU[k].final]), 'cake-sponge', 'dough', 'dough-choco', 'mixer-on', 'mixer-ready', 'oven-on', 'oven-burn', 'chef-back-work', 'chef-back-panic', 'chef-clown', 'chef-panic', 'street'].forEach((n) => { new Image().src = src(n); });
-  ['coin', 'crown', 'say-americano'].forEach((n) => { new Image().src = `./img/${n}.svg`; });
+  ['coin', 'crown', 'dough-fail', 'say-americano'].forEach((n) => { new Image().src = `./img/${n}.svg`; });
   fit(); startCard();
 })();
