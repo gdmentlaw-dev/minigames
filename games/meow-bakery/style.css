@@ -65,6 +65,14 @@ img{display:block;-webkit-user-drag:none;pointer-events:none}
 #chef{position:absolute;left:268px;top:936px;width:366px;height:366px;transform-origin:50% 95%;animation:breathe 2.2s ease-in-out infinite}
 #chef.work{animation:sway .32s ease-in-out infinite alternate}
 #chef.panic{animation:shake .2s linear infinite}
+/* 동전 와르르 */
+.coin{position:absolute;left:450px;top:640px;margin:-45px 0 0 -45px;will-change:transform}
+.cash{position:absolute;left:450px;top:560px;transform:translate(-50%,-50%);font-size:78px;line-height:1;white-space:nowrap;color:#F0A01C;-webkit-text-stroke:16px #fff;paint-order:stroke fill;z-index:2;animation:cash 1.1s cubic-bezier(.3,1.6,.6,1) both}
+.cash.big{font-size:124px;color:#F0552E;-webkit-text-stroke:22px #FFF3A8}
+/* 진상이 버티는 동안 */
+.cust.wait .bubble{filter:grayscale(.85);opacity:.6}
+.cust.nudge .bubble{animation:shakebig .14s linear 3}
+.say img{width:236px;height:auto}
 /* 화난 손님의 한마디 */
 .rage{position:absolute;bottom:1096px;transform:translateX(-50%) rotate(-3deg);white-space:nowrap;text-align:center;background:#E0313F;color:#fff;border:9px solid #fff;box-shadow:0 0 0 7px #8A5238;border-radius:38px;font-size:52px;line-height:1.1;padding:26px 30px 20px;animation:rage .4s cubic-bezier(.3,1.8,.6,1),shakebig .16s .4s linear 5}
 .rage::after{content:"";position:absolute;left:calc(50% + var(--tail));bottom:-40px;margin-left:-20px;border:20px solid transparent;border-top:34px solid #E0313F;border-bottom:0}
@@ -146,6 +154,7 @@ img{display:block;-webkit-user-drag:none;pointer-events:none}
 @media (max-width:350px){.rec img{width:25px;height:25px}.rec img.main{width:36px;height:36px}.rec div{font-size:14px;gap:0}}
 @keyframes rage{from{transform:translateX(-50%) rotate(-3deg) scale(.2);opacity:0}}
 @keyframes shakebig{25%{translate:-9px 0}75%{translate:9px 0}}
+@keyframes cash{0%{transform:translate(-50%,-50%) scale(.3);opacity:0}25%{transform:translate(-50%,-50%) scale(1.1);opacity:1}75%{transform:translate(-50%,-60%) scale(1);opacity:1}100%{transform:translate(-50%,-130%) scale(.9);opacity:0}}
 @keyframes sayin{from{transform:translateX(-50%) scale(.5);opacity:0}}
 @keyframes fadein{from{opacity:0}}
 @keyframes show{to{opacity:1}}

@@ -27,7 +27,7 @@
   const KINDS = Object.keys(MENU);
   const CATS = ['mackerel', 'tuxedo', 'white', 'gray', 'calico'];
   const RUDE_CATS = CATS.filter((c) => c !== 'tuxedo'); // 턱시도는 착해서 진상이 없어요
-  const RUDE_SAY = '아이스<br>아메리카노'; // 진상이 찾는 없는 메뉴
+  const RUDE_SAY = '<img src="./img/say-americano.svg" alt="아이스 아메리카노">'; // 진상이 찾는 없는 메뉴 (궁서체 그림)
   const SLOT_X = [4, 242, 480];
   const TYPE = {
     normal: { wait: [30, 36], tag: '' },
@@ -93,6 +93,12 @@
     bell: () => beep([[1180, 0, 0.3], [1570, 0.08, 0.4]], 'sine', 0.09),
     ding: () => beep([[1320, 0, 0.15], [1760, 0.12, 0.35]], 'sine', 0.13),
     coin: () => beep([[880, 0, 0.08], [1175, 0.07, 0.08], [1568, 0.14, 0.2]], 'square', 0.05),
+    coins: (big) => { // 짤랑짤랑
+      const n = big ? 16 : 7; const list = [];
+      for (let i = 0; i < n; i += 1) { const t = i * (big ? 0.052 : 0.062) + Math.random() * 0.025; const f = pick([2093, 2349, 2637, 3136, 3520, 4186]); list.push([f, t, 0.16], [f * 1.51, t, 0.09]); }
+      beep(list, 'sine', big ? 0.075 : 0.06);
+      if (big) beep([[1047, 0, 0.1], [1319, 0.08, 0.1], [1568, 0.16, 0.1], [2093, 0.24, 0.35]], 'square', 0.045);
+    },
     bad: () => beep([[230, 0, 0.16], [165, 0.14, 0.3]], 'sawtooth', 0.07),
     alarm: () => beep([[740, 0, 0.12], [590, 0.16, 0.12]], 'square', 0.05),
     peak: () => beep([[659, 0, 0.1], [784, 0.1, 0.1], [988, 0.2, 0.1], [1319, 0.3, 0.3]], 'square', 0.06),
@@ -204,15 +210,32 @@
     d.style.left = x0 - 55 + 'px'; d.style.top = y0 - 55 + 'px'; $('fx').append(d); void d.offsetWidth;
     d.style.transform = `translate(${x1 - x0}px,${y1 - y0}px) scale(.6)`; setTimeout(() => d.remove(), 290);
   }
+  // 손님이 계산하고 나가면 금색 동전이 와르르!
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  function coins(paid) {
+    const big = G.peak > 0; const n = big ? 30 : 11;
+    sfx.coins(big);
+    const t = document.createElement('div'); t.className = 'cash' + (big ? ' big' : ''); t.textContent = `+${won(paid)}`; $('fx').append(t); setTimeout(() => t.remove(), 1100);
+    if (calm.matches) return;
+    for (let i = 0; i < n; i += 1) {
+      const d = document.createElement('img'); d.src = './img/coin.svg'; d.alt = ''; d.className = 'coin';
+      const w = big ? rnd(84, 150) : rnd(66, 96); d.style.width = d.style.height = w + 'px'; $('fx').append(d);
+      const dx = rnd(-1, 1) * (big ? 430 : 260); const up = rnd(0.5, 1) * (big ? 560 : 330); const fall = rnd(260, 520); const spin = rnd(-540, 540);
+      const at = (k, o = 1) => { const y = -4 * up * k * (1 - k) * 1.15 + fall * k * k; return { transform: `translate(${dx * k}px,${y}px) rotate(${spin * k}deg) scaleX(${Math.cos(k * 9 + i).toFixed(2)})`, opacity: o }; };
+      const a = d.animate([{ transform: 'scale(.2)', opacity: 1 }, ...[0.12, 0.25, 0.38, 0.5, 0.62, 0.74, 0.86].map((k) => at(k)), at(1, 0)], { duration: rnd(750, big ? 1300 : 1050), delay: rnd(0, big ? 220 : 90), easing: 'linear', fill: 'both' });
+      a.onfinish = () => d.remove();
+    }
+  }
   function addMoney(n) { G.money = Math.max(0, G.money + n); }
 
   // ---------- 손님 ----------
+  const boss = () => G.cust.find((c) => c && c.type === 'rude' && !c.gone); // 지금 버티고 있는 진상
   function newCustomer(i) {
     const late = 1 - G.t / PLAY;
     let type = 'normal';
     const r = Math.random();
     if (G.n >= 2) {
-      if (r < 0.16 + late * 0.06) type = 'rude';
+      if (r < 0.16 + late * 0.06 && !boss()) type = 'rude';
       else if (r < 0.3 + late * 0.06) type = 'picky';
       else if (r < 0.4 + late * 0.08 && !G.cust.some((c) => c && c.type === 'group')) type = 'group';
     }
@@ -257,6 +280,7 @@
     const x = Math.min(690, Math.max(210, cx(c))); d.style.left = x + 'px'; d.style.setProperty('--tail', `${cx(c) - x}px`);
     $('fx').append(d); setTimeout(() => d.remove(), 1900);
   }
+  function nudge(c) { c.el.classList.remove('nudge'); void c.el.offsetWidth; c.el.classList.add('nudge'); }
   function angryLeave(c, why, loss) {
     G.lost += 1; G.combo = 0; sfx.bad();
     if (c.type === 'rude') {
@@ -270,6 +294,8 @@
   }
   function tapCustomer(c) {
     if (!live() || c.gone) return;
+    const b0 = boss();
+    if (b0 && b0 !== c) { toast('진상: 내가 먼저야! 나부터 줘!'); nudge(b0); sfx.bad(); return; } // 진상부터 받아야 해요
     let s = G.sel;
     if (s < 0) s = G.rack.findIndex((it) => it && it.q === 'ok' && c.want.some((w) => !w.done && w.k === it.k));
     if (s < 0) {
@@ -293,14 +319,20 @@
     G.combo += 1; G.bestCombo = Math.max(G.bestCombo, G.combo); G.sold += 1;
     let pay = MENU[it.k].price;
     if (c.left / c.wait > 0.55) pay += 1;              // 빨리 주면 팁
-    if (c.type === 'rude') pay += 2;                   // 진상을 잘 막으면 웃돈
+    if (c.type === 'rude') pay += 5;                   // 진상을 잘 달래면 수고비 5,000원
     if (G.combo % 5 === 0) { pay += 3; banner(`${G.combo}연속 성공! +3,000원`, 1100); }
     const all = c.want.every((x) => x.done);
     if (all && c.type === 'group') pay += 8;
     if (all && c.type === 'picky') pay += 3;
     if (G.peak > 0) pay *= G.mult;
-    addMoney(pay); c.paid += pay; sfx.coin(); float(cx(c), 500, `+${won(pay)}`);
-    if (all) leave(c, 'happy'); else c.left = Math.min(c.wait, c.left + c.wait * 0.12);
+    addMoney(pay); c.paid += pay; if (!all) { sfx.coin(); float(cx(c), 500, `+${won(pay)}`); }
+    if (all) {
+      leave(c, 'happy'); coins(c.paid);
+      if (c.type === 'rude') { // 진상이 사라지면 기다리던 손님들 기분이 풀려요
+        G.cust.forEach((o) => { if (o && o !== c && !o.gone) { o.left = Math.min(o.wait, o.left + o.wait * 0.25); float(cx(o), 700, '속 시원~'); } });
+        toast('진상 처리 성공! 수고비 +5,000원');
+      }
+    } else c.left = Math.min(c.wait, c.left + c.wait * 0.12);
   }
 
   // ---------- 조리 ----------
@@ -437,10 +469,11 @@
     $('queue').hidden = !g.crowd; if (g.crowd) $('queue').textContent = `밖에 줄 선 손님 ${g.crowd}마리`;
     if (g.clown > 0) { const b2 = $('street').querySelector('.left i'); if (b2) b2.style.transform = `scaleX(${g.clown / CLOWN_TIME})`; }
     // 손님
+    const jam = boss();
     g.cust.forEach((c) => {
       if (!c || c.gone) return;
       const r = Math.max(0, c.left / c.wait); c.barEl.firstElementChild.style.transform = `scaleX(${r})`;
-      c.barEl.classList.toggle('low', r < 0.3); c.barEl.classList.toggle('mid', r >= 0.3 && r < 0.6); face(c, r < 0.3 ? 'angry' : 'wait');
+      c.el.classList.toggle('wait', !!jam && c !== jam); c.barEl.classList.toggle('low', r < 0.3); c.barEl.classList.toggle('mid', r >= 0.3 && r < 0.6); face(c, r < 0.3 ? 'angry' : 'wait');
       const s = g.sel >= 0 ? g.rack[g.sel] : null; c.el.classList.toggle('can', !!s && c.want.some((w) => !w.done && w.k === s.k));
     });
   }
@@ -462,7 +495,8 @@
     if (g.lulls.length && past >= g.lulls[0] && g.peak <= 0 && !g.crowd) { g.lulls.shift(); g.lull = 34; } // 한산한 시간: 가게가 비고 6초 지나면 끝
     g.lull = Math.max(0, g.lull - dt);
     // 손님 기다림 (탄 냄새가 나면 1.7배 빨리 화나요)
-    g.cust.forEach((c) => { if (!c || c.gone) return; c.left -= dt * (burn ? 1.7 : 1); mutter(c, dt); if (c.left <= 0) angryLeave(c, '장사 그딴식으로<br>하지마!', 1); });
+    const jam = boss(); // 진상 때문에 못 받는 동안 다른 손님은 천천히 지쳐요
+    g.cust.forEach((c) => { if (!c || c.gone) return; c.left -= dt * (burn ? 1.7 : 1) * (jam && c !== jam ? 0.5 : 1); mutter(c, dt); if (c.left <= 0) angryLeave(c, '장사 그딴식으로<br>하지마!', 1); });
     g.empty = g.cust.some(Boolean) ? 0 : g.empty + dt;
     if (g.lull > 0 && g.empty > 8) { g.lull = 0; g.spawn = 0; }
     if (g.lull <= 0 && g.t > 6 && g.clown <= 0) {
@@ -497,7 +531,7 @@
   function pauseCard(book) {
     if (!G || !G.on || G.paused) return;
     G.paused = true;
-    show(`<h2>${book ? '레시피' : '잠깐 멈췄어요'}</h2>${recipes()}<ul class="tips"><li>재료를 잘못 섞으면 <b>망한 반죽</b>이 돼요. 버리기로 비워요</li><li>빵을 누르고 버리기를 누르면 그 빵만 버려요</li><li>가게가 <b>텅 비었을 때</b> 손님을 모을 수 있어요</li><li><b>광고</b>: 5만 원을 내면 손님이 몰리고 25초 동안 수입 3배</li><li><b>호객</b>: 무료! 거리에서 6초 동안 춤춰요. 오븐은 계속 돌아가요</li><li>진상 손님은 없는 메뉴를 찾지만, <b>그림에 있는 빵</b>을 주면 돼요</li></ul>
+    show(`<h2>${book ? '레시피' : '잠깐 멈췄어요'}</h2>${recipes()}<ul class="tips"><li>재료를 잘못 섞으면 <b>망한 반죽</b>이 돼요. 버리기로 비워요</li><li>빵을 누르고 버리기를 누르면 그 빵만 버려요</li><li>가게가 <b>텅 비었을 때</b> 손님을 모을 수 있어요</li><li><b>광고</b>: 5만 원을 내면 손님이 몰리고 25초 동안 수입 3배</li><li><b>호객</b>: 무료! 거리에서 6초 동안 춤춰요. 오븐은 계속 돌아가요</li><li><b>진상 손님</b>이 오면 진상부터 줘야 해요! 잘 달래면 수고비 5,000원, 놓치면 벌금</li></ul>
       <button class="btn" id="go">계속하기</button>${book ? '' : '<div class="two"><button class="btn sub" id="music2"></button><button class="btn sub" id="mute2"></button></div><button class="btn sub" id="quit">장사 끝내기</button>'}`);
     $('go').onclick = resume;
     if (!book) { $('quit').onclick = closeCard; $('mute2').onclick = toggleMute; $('music2').onclick = toggleMusic; drawMute(); }
@@ -579,5 +613,6 @@
   document.addEventListener('contextmenu', (e) => e.preventDefault());
   // 그림 미리 받아 두기 (처음 바뀔 때 깜빡이지 않게)
   [...CATS.flatMap((c) => ['wait', 'happy', 'angry'].map((f) => `${c}-${f}`)), 'sunglasses', ...KINDS.flatMap((k) => [`${MENU[k].art}-raw`, `${MENU[k].art}-burnt`, MENU[k].final]), 'cake-sponge', 'dough', 'dough-choco', 'mixer-on', 'mixer-ready', 'oven-on', 'oven-burn', 'chef-back-work', 'chef-back-panic', 'chef-clown', 'chef-panic', 'street'].forEach((n) => { new Image().src = src(n); });
+  ['coin', 'say-americano'].forEach((n) => { new Image().src = `./img/${n}.svg`; });
   fit(); startCard();
 })();
