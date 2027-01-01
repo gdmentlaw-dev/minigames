@@ -556,10 +556,26 @@
   });
   for (let i = 0; i < 4; i += 1) { const b = document.createElement('button'); b.className = 'slot'; on(b, () => tapRack(i)); $('rack').append(b); }
   on($('mixer'), tapMixer); on($('oven'), tapOven); on($('trash'), tapTrash); on($('adBtn'), tapAd); on($('clownBtn'), tapClown);
-  $('book').onclick = () => { if (live()) pauseCard(true); };
+  on($('book'), () => { if (live()) pauseCard(true); });
   $('pause').onclick = () => pauseCard(false);
   $('close').onclick = closeCard;
   document.addEventListener('visibilitychange', () => { if (document.hidden) pauseCard(false); });
+  // ---------- 화면 확대 막기 (두 번 톡톡, 두 손가락 벌리기) ----------
+  const hard = { passive: false };
+  const stopZoom = (e) => { if (e.cancelable) e.preventDefault(); };
+  ['stage', 'sky'].forEach((i) => $(i).addEventListener('touchstart', stopZoom, hard)); // 게임판은 누르는 순간 바로 반응해서 이렇게 막아도 괜찮아요
+  ['gesturestart', 'gesturechange', 'dblclick'].forEach((n) => document.addEventListener(n, stopZoom, hard));
+  document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) stopZoom(e); }, hard);
+  let tapT = 0; let tapX = 0; let tapY = 0;
+  document.addEventListener('touchstart', (e) => { tapX = e.touches[0].clientX; tapY = e.touches[0].clientY; }, { passive: true });
+  document.addEventListener('touchend', (e) => { // 카드와 위쪽 버튼: 빠른 두 번째 톡은 확대 대신 버튼 누르기로만
+    if (ac && ac.state === 'suspended') ac.resume();
+    const quick = e.timeStamp - tapT < 400; tapT = e.timeStamp;
+    if (!quick || e.target.closest('#stage,#sky')) return;
+    stopZoom(e);
+    const p = e.changedTouches[0]; const b = e.target.closest('button');
+    if (b && !b.disabled && Math.hypot(p.clientX - tapX, p.clientY - tapY) < 12) b.click();
+  }, hard);
   document.addEventListener('contextmenu', (e) => e.preventDefault());
   // 그림 미리 받아 두기 (처음 바뀔 때 깜빡이지 않게)
   [...CATS.flatMap((c) => ['wait', 'happy', 'angry'].map((f) => `${c}-${f}`)), 'sunglasses', ...KINDS.flatMap((k) => [`${MENU[k].art}-raw`, `${MENU[k].art}-burnt`, MENU[k].final]), 'cake-sponge', 'dough', 'dough-choco', 'mixer-on', 'mixer-ready', 'oven-on', 'oven-burn', 'chef-back-work', 'chef-back-panic', 'chef-clown', 'chef-panic', 'street'].forEach((n) => { new Image().src = src(n); });

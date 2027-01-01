@@ -7,6 +7,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--out);font-family
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
 button:focus-visible{outline:4px solid #3C8DD9;outline-offset:2px;border-radius:16px}
 img{display:block;-webkit-user-drag:none;pointer-events:none}
+#stage,#sky,#stage *,#hud,#hud *{touch-action:none}
 #stage,#sky{position:absolute;transform-origin:0 0}
 #stage{width:900px;height:1600px;overflow:hidden;color:#74402A}
 #sky{background:repeating-linear-gradient(90deg,#8A5238 0 3.5px,#FF9FB3 3.5px 71.5px,#8A5238 71.5px 78.5px,#FFF8F0 78.5px 146.5px,#8A5238 146.5px 150px)}
