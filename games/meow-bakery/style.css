@@ -125,6 +125,22 @@ img{display:block;-webkit-user-drag:none;pointer-events:none}
 #adBtn small{display:block;font-size:21px;line-height:1.05;white-space:nowrap}
 .hand{position:absolute;top:1040px;width:92px;height:115px;z-index:4;pointer-events:none;transform-origin:50% 100%;animation:boing .62s cubic-bezier(.4,0,.5,1) infinite}
 #hand1{left:623px}#hand2{left:771px;animation-delay:.16s}
+/* 레시피·규칙 버튼 두 개 */
+#books{position:absolute;left:164px;top:1162px;width:134px;height:129px;display:grid;gap:9px}
+#books .door{position:static;width:134px;height:55px;border-radius:17px;font-size:28px;line-height:1;padding-top:3px;box-shadow:0 5px 0 #8A5238}#ruleBtn{background:#D9F3EA}
+/* 하드 모드: 오븐 한 대 더 */
+#oven2{position:absolute;left:318px;top:856px;width:254px;height:254px;animation:drop .5s cubic-bezier(.3,1.4,.6,1)}#oven2 img{width:100%;height:100%}#oven2.burn{animation:shake .25s linear infinite}#oven2 .pill{bottom:26px;font-size:29px;padding:9px 16px 7px}
+#gauge2{position:absolute;left:334px;top:862px;width:222px;height:28px;border:6px solid #8A5238;border-radius:16px;background:#FFF4DC;overflow:hidden;pointer-events:none}
+#gauge2 i{position:absolute;top:0;bottom:0}#gauge2 .ok{background:#6CCB8B}#gauge2 .bad{right:0;background:#F0485A}#gauge2 b{position:absolute;top:-4px;bottom:-4px;width:10px;margin-left:-5px;background:#74402A;border-radius:5px}
+#smoke2{position:absolute;left:340px;top:740px;width:210px;animation:puff 1s ease-in-out infinite alternate;pointer-events:none}#smoke2 img{width:100%}
+#buyOven{position:absolute;left:326px;top:884px;width:238px;height:190px;border:7px dashed #8A5238;border-radius:28px;background:rgba(255,241,201,.94);color:#74402A;font-size:28px;line-height:1.05}
+#buyOven img{width:96px;height:96px;margin:-2px auto 0}#buyOven b{display:block;font-weight:400;font-size:33px;color:#D9445F}#buyOven.off{filter:grayscale(.7);opacity:.72}#buyOven:active{transform:translateY(4px)}
+#hand3{left:520px;top:960px}
+.hardmode #chef{width:262px;height:262px;left:320px;top:1050px}
+#hud.hardmode .chip:first-child{border-color:#E0313F}
+/* 손님 혼잣말 */
+.chat{position:absolute;left:50%;top:212px;transform:translateX(-50%);white-space:nowrap;background:#fff;color:#3E9C86;border:5px solid #8A5238;border-radius:22px;font-size:29px;line-height:1;padding:10px 15px 7px;z-index:4;animation:sayin .25s cubic-bezier(.3,1.6,.6,1)}
+.chat.hot{background:#FFE3E3;color:#D42D3C;animation:sayin .25s cubic-bezier(.3,1.6,.6,1),shakebig .15s .25s linear 5}
 /* 재료 */
 #shelf button{position:absolute;top:1306px;width:180px;height:290px}
 #shelf img{position:absolute}
@@ -165,6 +181,24 @@ img{display:block;-webkit-user-drag:none;pointer-events:none}
 .ico{width:44px;height:44px;flex:none;background:var(--card);border:3px solid var(--line);border-radius:14px;display:grid;place-items:center}
 .ico.end{background:var(--pink2);color:#fff;font-size:17px;padding-top:2px}
 .ico svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+/* 소식 창, 목표 알림 */
+#news{z-index:25}#news .big{margin-top:0}
+.tapme{position:relative}.tapme img{position:absolute;right:12px;top:20px;width:52px;height:65px;pointer-events:none;transform-origin:50% 100%;animation:boing .62s cubic-bezier(.4,0,.5,1) infinite}
+.needs{display:flex;justify-content:center;align-items:center;gap:3px;color:var(--sub)}.needs img{width:42px;height:42px}.needs s{text-decoration:none}
+#goal{position:fixed;left:50%;top:max(16px,env(safe-area-inset-top));transform:translateX(-50%);z-index:24;display:flex;align-items:center;gap:10px;width:min(360px,calc(100% - 28px));background:#FFE58A;color:#74402A;border:5px solid #8A5238;border-radius:26px;padding:8px 18px 8px 10px;font-size:18px;line-height:1.1;pointer-events:none;animation:goalin .4s cubic-bezier(.3,1.5,.6,1),fadeout .4s 3s forwards}
+#goal img{width:76px;height:76px}#goal span{flex:1}#goal b{display:block;font-weight:400;font-size:32px;color:#D9445F}#goal i{display:block;height:10px;border-radius:6px;background:#fff;overflow:hidden;margin-top:3px}#goal u{display:block;height:100%;background:#F46F8D;border-radius:6px}
+/* 노멀·하드, 레시피·규칙 고르기 */
+.mode{display:inline-grid;grid-template-columns:1fr 1fr;gap:4px;background:color-mix(in srgb,var(--line) 20%,transparent);border-radius:16px;padding:4px;margin-top:4px}
+.mode button{min-width:92px;min-height:40px;border-radius:13px;font-size:18px;line-height:1;padding:2px 12px 0;display:flex;align-items:center;justify-content:center;gap:4px}
+.mode button[aria-pressed=true]{background:var(--pink2);color:#fff}.mode button:disabled{opacity:.42;filter:blur(.4px);cursor:default}
+.mode svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
+.card .modeSay{margin:3px 0 0;font-size:15px;line-height:1.3}.card .token{color:var(--ink);margin:2px 0}.token b{font-weight:400;color:var(--pink2)}
+.tabs{display:grid;margin:0 0 10px}.tabs button{min-height:44px;font-size:20px}
+#tabBox.rule{text-align:left;max-height:min(52vh,460px);overflow:auto;touch-action:pan-y;padding-right:4px}#tabBox h3{font-weight:400;font-size:20px;line-height:1.1;margin:12px 0 0;color:var(--pink2)}#tabBox h3:first-child{margin-top:2px}#tabBox .tips{margin:2px 0 6px}#tabBox b{font-weight:400;color:var(--ink);background:linear-gradient(transparent 62%,color-mix(in srgb,#FFD84D 60%,transparent) 0)}#tabBox .rec b{background:none}
+.rec .lock{opacity:.6}.rec .lock img{filter:brightness(0) opacity(.45)}
+.rec .long img{width:28px;height:28px}.rec .long img.main{width:46px;height:46px}.rec .long{gap:0;padding-right:6px}.rec .long s{font-size:.85em}.note2 .rec .long img{width:21px;height:21px}.note2 .rec .long img.main{width:42px;height:42px}.note2 .rec .long b{font-size:.92em}
+.card p{word-break:keep-all}.card .how{font-size:15px;line-height:1.35;margin:4px 0}.how b{font-weight:400;color:#2E9B5B}#card:has(#home) .hero{margin-top:-12px}#card:has(#home) .hero .big{width:130px;height:130px}#card:has(#home) .hero img:not(.big){width:78px;height:78px}#card:has(#home) .rec{margin:8px 0 6px;gap:5px}#card:has(#home) .rec div{padding-top:2px;padding-bottom:2px}
+.total.small{font-size:32px}
 /* 카드 */
 .wrap{position:fixed;inset:0;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;place-items:center;background:rgba(70,35,25,.5);z-index:20;padding:max(14px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom));overflow:auto}
 .card{position:relative;width:min(430px,100%);min-width:0;background:var(--card);border:5px solid var(--line);border-radius:30px;padding:20px 20px 22px;text-align:center}
@@ -193,7 +227,11 @@ img{display:block;-webkit-user-drag:none;pointer-events:none}
 .stats b{display:block;font-weight:400;font-size:25px;color:var(--ink)}
 @media (max-width:400px){.rec div{font-size:15px;padding-right:8px}.rec img{width:31px;height:31px}.rec img.main{width:42px;height:42px}.card{padding-left:15px;padding-right:15px}}
 @media (max-height:780px){.card{padding-top:10px;padding-bottom:12px}.hero img{width:60px;height:60px}.hero img.big{width:100px;height:100px}.card h1{font-size:34px;margin-bottom:2px}.card p{margin:4px 0;font-size:16px}.rec{gap:5px;margin:6px 0}.rec div{padding-top:2px;padding-bottom:2px}.tips{font-size:15px;margin:6px 0 8px}.tips li{padding-top:2px;padding-bottom:2px}.tips li::before{top:8px}.btn{min-height:50px;margin-top:6px}.btn.sub{min-height:44px}#go{position:sticky;bottom:6px;z-index:2}}
-@media (max-width:350px){.rec img{width:25px;height:25px}.rec img.main{width:36px;height:36px}.rec div{font-size:14px;gap:0}}
+@media (max-width:400px){.rec .long img{width:24px;height:24px}.rec .long img.main{width:42px;height:42px}}
+@media (max-height:780px){#card:has(#home) .hero .big{width:84px;height:84px}#card:has(#home) .hero img:not(.big){width:54px;height:54px}.rec img.main,.rec .long img.main{width:36px;height:36px}.card .modeSay{font-size:14px}}
+@media (max-width:350px){.rec .long img{width:18px;height:18px}.rec img{width:25px;height:25px}.rec img.main{width:36px;height:36px}.rec div{font-size:14px;gap:0}}
+@keyframes goalin{from{transform:translate(-50%,-120%)}}
+@keyframes fadeout{to{opacity:0}}
 @keyframes rage{from{transform:translateX(-50%) rotate(-3deg) scale(.2);opacity:0}}
 @keyframes shakebig{25%{translate:-9px 0}75%{translate:9px 0}}
 @keyframes cash{0%{transform:translate(-50%,-50%) scale(.3);opacity:0}25%{transform:translate(-50%,-50%) scale(1.1);opacity:1}75%{transform:translate(-50%,-60%) scale(1);opacity:1}100%{transform:translate(-50%,-130%) scale(.9);opacity:0}}

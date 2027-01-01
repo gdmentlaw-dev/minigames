@@ -24,14 +24,24 @@
   const VIP_EVERY = 10;        // 몇 번 연속 성공하면 단골 VIP가 오는지
   const LAST_CALL = 20;        // 문 닫기 몇 초 전부터 서두르는지
   const CROWD = [5, 7];        // 호객·광고로 몰려오는 손님 수 (최소, 최대)
+  const HARD_AT = 150;         // 한 판에 이만큼 벌면 하드 모드가 열려요 (150 = 15만 원)
+  const WHOLE_AT = 1000;       // 지금까지 번 돈이 이만큼이면 홀케이크가 열려요 (1000 = 100만 원)
+  const WHOLE_RATE = { normal: 0.12, vip: 0.3 }; // 홀케이크 주문 빈도 (보통 손님, 단골 VIP)
+  const OVEN_COST = 50;        // 하드 모드에서 오븐 한 대 더 (50 = 5만 원)
+  const MODES = {              // wait 참을성, gap 손님 오는 간격, rude 진상 비율, vip 단골 비율, ok 타기 전까지 시간, fine 놓쳤을 때 벌금
+    normal: { wait: 1, gap: 1, rude: 0.16, vip: 0, ok: OK_TIME, fine: 1 },
+    hard: { wait: 0.7, gap: 0.72, rude: 0.27, vip: 0.1, ok: 3, fine: 3 },
+  };
   const INGS = [['flour', '밀가루'], ['milk', '우유'], ['butter', '버터'], ['choco', '초코칩'], ['strawberry', '딸기']];
   const MENU = {
     butter: { name: '버터쿠키', need: ['flour', 'butter'], bake: 2.9, price: 4, art: 'butter-cookie', final: 'butter-cookie-done' },
     choco: { name: '초코칩쿠키', need: ['flour', 'butter', 'choco'], bake: 3.2, price: 4, art: 'choco-cookie', final: 'choco-cookie-done' },
     muffin: { name: '머핀', need: ['flour', 'milk'], bake: 3.5, price: 6, art: 'muffin', final: 'muffin-done' },
-    cake: { name: '딸기케익', need: ['flour', 'milk', 'butter'], bake: 4.2, price: 8, art: 'cake', final: 'cake-done' },
+    cake: { name: '딸기케익', need: ['flour', 'milk', 'butter'], bake: 4.2, price: 8, art: 'cake', final: 'cake-done', top: true },
+    whole: { name: '초코 홀케이크', need: ['flour', 'milk', 'butter', 'choco'], bake: 6.5, price: 18, art: 'whole', final: 'whole-done', top: true },
   };
-  const KINDS = Object.keys(MENU);
+  const ALL = Object.keys(MENU);
+  const KINDS = ALL.filter((k) => k !== 'whole');
   const CATS = ['mackerel', 'tuxedo', 'white', 'gray', 'calico'];
   const RUDE_CATS = CATS.filter((c) => c !== 'tuxedo'); // 턱시도는 착해서 진상이 없어요
   const RUDE_SAY = '<img src="./img/say-americano.svg" alt="아이스 아메리카노">'; // 진상이 찾는 없는 메뉴 (궁서체 그림)
@@ -44,16 +54,19 @@
     vip: { wait: [40, 44], tag: '단골 VIP' },
   };
   const keyOf = (l) => [...new Set(l)].sort().join('+');
-  const BY_KEY = Object.fromEntries(KINDS.map((k) => [keyOf(MENU[k].need), k]));
+  const BY_KEY = Object.fromEntries(ALL.map((k) => [keyOf(MENU[k].need), k]));
 
   // ---------- 저장 (예전 3D 버전의 누적 수입을 이어받아요) ----------
   const LS = ID + '_state';
   let cloud = false;
-  let save = { lifetime: 0, best: 0, plays: 0 };
+  let save = { lifetime: 0, best: 0, plays: 0, seen: 0 }; // seen: 오픈 소식을 본 것 (1 하드, 2 홀케이크)
   // 돈은 1 = 1,000원으로 계산하고, 화면에는 원으로 보여 줘요 (랭킹 점수 단위는 '천원')
   const won = (n) => `${(n * 1000).toLocaleString('ko-KR')}원`;
   const num = (n) => (Number.isFinite(n) && n > 0 ? Math.floor(n) : 0);
-  const readSave = (r) => { if (r && typeof r === 'object') save = { lifetime: num(r.lifetime), best: num(r.best), plays: num(r.plays) }; };
+  const readSave = (r) => { if (r && typeof r === 'object') save = { lifetime: num(r.lifetime), best: num(r.best), plays: num(r.plays), seen: num(r.seen) }; };
+  const man = (n) => `${Math.ceil(n / 10).toLocaleString('ko-KR')}만원`;
+  const hardOpen = () => save.best >= HARD_AT;
+  const wholeOpen = () => save.lifetime >= WHOLE_AT;
   const ready = (async () => {
     try { readSave(JSON.parse(localStorage.getItem(LS))); } catch (e) { /* 저장값 없음 */ }
     const hub = window.MiniHub;
@@ -62,7 +75,7 @@
       const p = await hub.init(ID);
       if (!p || !p.id || p.id === 'offline') return;
       const r = await hub.load();
-      save = { lifetime: 0, best: 0, plays: 0 };
+      save = { lifetime: 0, best: 0, plays: 0, seen: 0 };
       readSave(r);
       // 저장값을 못 읽었어도 누적 수입이 줄지 않게, 랭킹에 있는 내 기록과 비교해 큰 쪽을 써요
       if (hub.getMyBest) { const b = await hub.getMyBest().catch(() => null); save.lifetime = Math.max(save.lifetime, num(b)); }
@@ -78,6 +91,16 @@
     // 랭킹은 누적 수입으로 보내요. 통합 사이트가 오늘 늘어난 만큼을 오늘 순위로 계산해요.
     try { await window.MiniHub.submitScore(save.lifetime); } catch (e) { console.error(e); }
   }
+
+  async function markSeen(bit) { // 오픈 소식은 한 번만 보여 줘요
+    save.seen |= bit;
+    try { localStorage.setItem(LS, JSON.stringify(save)); } catch (e) { /* 저장 공간 없음 */ }
+    if (cloud) { try { await window.MiniHub.save({ ...save }); } catch (e) { console.error(e); } }
+  }
+  let mode = 'normal';
+  try { if (localStorage.getItem(ID + '_mode') === 'hard') mode = 'hard'; } catch (e) { /* 무시 */ }
+  const setMode = (m) => { mode = m; try { localStorage.setItem(ID + '_mode', m); } catch (e) { /* 무시 */ } };
+  const lounge = location.pathname.includes('/cgames/'); // 통합 사이트(토큰을 주는 곳)에서 열렸는지
 
   // ---------- 소리 ----------
   let ac = null;
@@ -128,6 +151,7 @@
     fresh: () => beep([[1319, 0, 0.1], [1661, 0.06, 0.1], [1976, 0.12, 0.1], [2637, 0.18, 0.4]], 'sine', 0.11),
     berry: () => { slide(500, 1500, 0.14, 0.14, 'sine'); beep([[2093, 0.14, 0.25], [2637, 0.2, 0.3]], 'sine', 0.09); },
     love: () => beep([[1047, 0, 0.1], [1319, 0.07, 0.1], [1568, 0.14, 0.2]], 'sine', 0.08),
+    huff: () => { whoosh(700, 1500, 0.16, 0.13); whoosh(700, 1500, 0.2, 0.15, 'bandpass', 0.24); }, // 씩씩!
     trash: () => { whoosh(2400, 500, 0.2, 0.16); slide(180, 80, 0.14, 0.14, 'triangle', 0.12); },
     poof: () => { whoosh(260, 1400, 0.5, 0.24, 'lowpass'); whoosh(1200, 220, 1.5, 0.15, 'lowpass', 0.35); [0.9, 1.15, 1.7, 1.92].forEach((t) => whoosh(900, 420, 0.13, 0.22, 'bandpass', t)); }, // 펑! 그리고 콜록콜록
     thunder: () => { whoosh(300, 60, 0.9, 0.34, 'lowpass'); slide(110, 45, 0.7, 0.18, 'sawtooth'); },
@@ -220,7 +244,7 @@
       let w = $('wing' + side); let n = $('note' + side);
       if (!w) {
         w = document.createElement('div'); w.id = 'wing' + side; w.className = 'wing'; n = document.createElement('aside'); n.id = 'note' + side; n.className = 'note2';
-        n.innerHTML = side === 'L' ? `<h3>레시피</h3>${recipes()}<p>재료 담기 → 섞기 → 오븐 → 초록 칸에서 꺼내기</p>` : `<h3>손님 안내</h3>${guide()}`;
+        n.innerHTML = side === 'L' ? noteRecipe() : `<h3>손님 안내</h3>${guide()}`;
         document.body.insertBefore(w, $('stage')); document.body.insertBefore(n, $('hud'));
       }
       w.hidden = left < 6; if (!w.hidden && !w.firstChild) w.innerHTML = img(side === 'L' ? 'wing-left' : 'wing-right');
@@ -228,6 +252,7 @@
       n.hidden = left < 236; n.style[side === 'L' ? 'left' : 'right'] = `${(left - Math.min(310, left - 36)) / 2}px`; n.style.width = `${Math.min(310, left - 36)}px`;
     });
   }
+  const noteRecipe = () => `<h3>레시피</h3>${recipes()}<p>재료 담기 → 섞기 → 오븐 → 초록 칸에서 꺼내기</p>`;
   const guide = () => `<div class="rec who">${[
     ['턱시도', '딸기케익만 먹어요', img('tuxedo-wait', 'main')],
     ['진상', '제일 먼저 줘야 해요. 잘 달래면 수고비 5,000원', `<i>${img('gray-angry', 'main')}${img('sunglasses', 'main')}</i>`],
@@ -255,13 +280,15 @@
   let G = null;
   let raf = 0;
   const fresh = () => ({
+    hard: mode === 'hard' && hardOpen(), first: save.plays === 0, two: false, ovHand: 0,
     on: true, paused: false, t: PLAY, last: 0, money: 0, combo: 0, bestCombo: 0,
-    bowl: [], mix: null, dough: null, oven: null, rack: [null, null, null, null], sel: -1,
+    bowl: [], mix: null, dough: null, ovens: [null, null], rack: [null, null, null, null], sel: -1,
     cust: [null, null, null], spawn: 0.7, empty: 0, peak: 0, mult: 2, clown: 0, crowd: 0, ads: 0, vip: 0, rich: [], hold: 0, lastCall: false, count: 6,
     peaks: [rnd(38, 62), rnd(100, 135)], lulls: [rnd(24, 32), rnd(74, 88), rnd(138, 146)], lull: 0,
     sold: 0, lost: 0, burnt: 0, n: 0,
   });
 
+  const rule = () => MODES[G.hard ? 'hard' : 'normal'];
   function setImg(el, n) { const u = src(n); if (el.getAttribute('src') !== u) el.setAttribute('src', u); }
   function pill(el, text, cls = '') { el.hidden = !text; if (el.textContent !== text) el.textContent = text; el.className = 'pill ' + cls; }
   let toastT = 0;
@@ -308,9 +335,11 @@
     let type = 'normal';
     const r = Math.random();
     if (G.n >= 2) {
-      if (r < 0.16 + late * 0.06 && !boss()) type = 'rude';
-      else if (r < 0.3 + late * 0.06) type = 'picky';
-      else if (r < 0.4 + late * 0.08 && !G.cust.some((c) => c && c.type === 'group')) type = 'group';
+      const a = rule().rude + late * 0.06; const v = a + rule().vip;
+      if (r < a && !boss()) type = 'rude';
+      else if (r < v) type = r < a ? 'normal' : 'vip';
+      else if (r < v + 0.14) type = 'picky';
+      else if (r < v + 0.24 + late * 0.02 && !G.cust.some((c) => c && c.type === 'group')) type = 'group';
     }
     if (G.vip) { G.vip -= 1; type = 'vip'; } else if (G.rich.length) { // 광고 큰손: 진상은 한 번에 한 마리만
       const k = Math.max(0, G.rich.findIndex((t) => t !== 'rude' || !boss()));
@@ -325,7 +354,9 @@
     else if (type === 'group') want = Array.from({ length: 4 }, () => pick(menu));
     else if (type === 'vip') want = [pick(menu), pick(menu)];
     else want = Array.from({ length: type === 'normal' && Math.random() < 0.25 + late * 0.2 ? 2 : 1 }, () => pick(menu));
-    const wait = rnd(...TYPE[type].wait) * (1 - late * 0.12);
+    // 홀케이크: 비싸고 오래 걸려서 가끔, 한 손님이 하나만 시켜요
+    if (wholeOpen() && cat !== 'tuxedo' && (type === 'normal' || type === 'vip') && G.n >= 2 && G.t > 25 && Math.random() < WHOLE_RATE[type]) want[0] = 'whole';
+    const wait = rnd(...TYPE[type].wait) * (1 - late * 0.12) * rule().wait * (G.first ? 1.35 : 1) + (want[0] === 'whole' ? 5 : 0);
     const c = { type, cat, want: want.map((k) => ({ k, done: false })), wait, left: wait, i, face: '', gone: false, paid: 0 };
     const el = document.createElement('button');
     el.className = 'cust in' + (type === 'vip' ? ' vip' : ''); el.style.left = SLOT_X[i] + 'px';
@@ -349,6 +380,13 @@
     c.sayT -= dt;
     if (c.sayT > 0) return;
     if (c.sayEl.hidden) { c.sayEl.innerHTML = RUDE_SAY; c.sayEl.hidden = false; c.sayT = 1.5; } else { c.sayEl.hidden = true; c.sayT = 3.5; }
+  }
+  // 기다리는 손님의 혼잣말: 처음 온 사장님에게는 다정하게, 하드 모드에서는 씩씩거려요
+  function chat(c, r) {
+    if (c.chat || c.type === 'rude' || r > (G.hard ? 0.5 : 0.7) || !(G.hard || G.first)) return;
+    c.chat = true;
+    const d = document.createElement('span'); d.className = 'chat' + (G.hard ? ' hot' : ''); d.textContent = G.hard ? '제꺼 언제 나와요!' : '천천히 하세요~';
+    c.el.append(d); setTimeout(() => d.remove(), 2100); if (G.hard) sfx.huff();
   }
   function face(c, f) { if (c.face !== f) { c.face = f; setImg(c.faceEl, `${c.cat}-${f}`); c.el.classList.toggle('mad', f === 'angry'); } }
   function leave(c, f) {
@@ -423,6 +461,7 @@
   }
 
   // ---------- 조리 ----------
+  const OV = [[750, 940], [445, 1000]]; // 오븐 자리 (원래 오븐, 더 들인 오븐)
   const live = () => G && G.on && !G.paused && G.clown <= 0 && G.hold <= 0;
   const srcOf = (it) => (it.q === 'fail' ? './img/dough-fail.svg' : src(artOf(it)));
   const artOf = (it) => (it.q === 'ok' ? MENU[it.k].final : `${MENU[it.k].art}-${it.q}`);
@@ -445,26 +484,34 @@
         if (s < 0) { toast('접시가 꽉 찼어요!'); return; }
         G.rack[s] = { k: '', q: 'fail' }; G.dough = null; G.bowl = []; sfx.bad(); toast('망한 반죽... 줄까요, 버릴까요?'); drawBowl(); drawRack(); return;
       }
-      if (G.oven) { toast('오븐이 아직 차 있어요'); return; }
-      fly(G.dough === 'choco' ? 'dough-choco' : 'dough', 130, 960, 750, 950);
-      G.oven = { k: G.dough, t: 0, at: performance.now(), rang: false, burnt: false }; G.dough = null; sfx.door(); drawBowl(); return;
+      const n = G.ovens.findIndex((o, i) => !o && (i === 0 || G.two));
+      if (n < 0) { toast(G.two ? '오븐 두 대가 다 차 있어요' : '오븐이 아직 차 있어요'); return; }
+      fly(MENU[G.dough].need.includes('choco') ? 'dough-choco' : 'dough', 130, 960, OV[n][0], 950);
+      G.ovens[n] = { k: G.dough, t: 0, at: performance.now(), rang: false, burnt: false }; G.dough = null; sfx.door(); drawBowl(); return;
     }
     if (!G.bowl.length) { toast('아래에서 재료를 골라 담아요'); return; }
-    G.mix = { t: MIX, k: BY_KEY[keyOf(G.bowl)] || 'fail' }; sfx.mix();
+    G.mix = { t: MIX, k: (G.bowl.length === 4 && !wholeOpen() ? '' : BY_KEY[keyOf(G.bowl)]) || 'fail' }; sfx.mix();
   }
-  function tapOven() {
+  // 하드 모드: 번 돈으로 오븐을 한 대 더 들여요 (이번 판에서만)
+  function buyOven() {
+    if (!live() || !G.hard || G.two) return;
+    if (G.money < OVEN_COST) { toast(`오븐은 ${man(OVEN_COST)}이에요. 조금만 더 벌어요!`); return; }
+    addMoney(-OVEN_COST); G.two = true; float(OV[1][0], 900, `-${won(OVEN_COST)}`, true);
+    sfx.door(); sfx.fresh(); quake(); FX.ready(OV[1][0], 1000); banner('오븐이 두 대! 팍팍 구워요', 1400); draw();
+  }
+  function tapOven(n) {
     if (!live()) return;
-    const o = G.oven;
+    const o = G.ovens[n];
     if (!o) { if (G.dough) tapMixer(); else toast('오븐이 비어 있어요'); return; }
     if (performance.now() - o.at < 500) return; // 두 번 눌림 방지
     const s = G.rack.indexOf(null);
     if (s < 0) { toast('접시가 꽉 찼어요!'); return; }
     const b = MENU[o.k].bake;
-    const q = o.t < b ? 'raw' : o.t > b + OK_TIME ? 'burnt' : o.k === 'cake' ? 'sponge' : 'ok';
+    const q = o.t < b ? 'raw' : o.t > b + rule().ok ? 'burnt' : MENU[o.k].top ? 'sponge' : 'ok';
     if (q === 'burnt') G.burnt += 1;
-    G.rack[s] = { k: o.k, q }; G.oven = null;
-    fly(artOf(G.rack[s]), 750, 950, 346 + s * 99, 820);
-    if (q === 'raw') sfx.bad(); else if (q === 'burnt') { sfx.trash(); FX.trash(750, 930); } else { sfx.fresh(); setTimeout(() => FX.fresh(346 + s * 99, 820), 250); }
+    G.rack[s] = { k: o.k, q }; G.ovens[n] = null;
+    fly(artOf(G.rack[s]), OV[n][0], 950, 346 + s * 99, 820);
+    if (q === 'raw') sfx.bad(); else if (q === 'burnt') { sfx.trash(); FX.trash(OV[n][0], 930); } else { sfx.fresh(); setTimeout(() => FX.fresh(346 + s * 99, 820), 250); }
     if (q === 'raw') toast('앗, 아직 덜 익었어요');
     if (q === 'burnt') toast('다 타버렸어요...');
     if (q === 'sponge') toast('이제 딸기를 올려요!');
@@ -526,7 +573,7 @@
     });
   }
   function draw() {
-    const g = G; const o = g.oven;
+    const g = G;
     if (g.on && !g.paused) music(g.clown > 0 ? 'dance' : g.t <= LAST_CALL ? 'hurry' : g.peak > 0 ? 'peak' : 'shop');
     $('time').textContent = `${Math.floor(Math.ceil(g.t) / 60)}:${String(Math.ceil(g.t) % 60).padStart(2, '0')}`;
     checkPass(g);
@@ -539,18 +586,23 @@
     $('mixer').classList.toggle('run', !!g.mix);
     const mp = $('mixer').lastElementChild;
     if (g.mix) pill(mp, '섞는 중'); else if (g.dough === 'fail') pill(mp, '망한 반죽 꺼내기', 'red');
-    else if (g.dough) pill(mp, `${MENU[g.dough].name} 굽기`, g.oven ? '' : 'go'); else if (g.bowl.length) pill(mp, '섞기', 'go'); else pill(mp, '');
+    else if (g.dough) pill(mp, `${MENU[g.dough].name} 굽기`, g.ovens[0] && (!g.two || g.ovens[1]) ? '' : 'go'); else if (g.bowl.length) pill(mp, '섞기', 'go'); else pill(mp, '');
     // 오븐
-    const b = o ? MENU[o.k].bake : 0; const burn = !!o && o.t > b + OK_TIME; const done = !!o && !burn && o.t >= b;
-    setImg($('oven').firstElementChild, !o ? 'oven-off' : burn ? 'oven-burn' : 'oven-on');
-    $('oven').classList.toggle('burn', burn); $('smoke').hidden = !burn;
-    pill($('oven').lastElementChild, burn ? '탄다 타!' : done ? '꺼내기!' : '', burn ? 'red go' : 'go');
-    $('gauge').hidden = !o;
-    if (o) {
-      const full = b + OK_TIME + 1.2; const gg = $('gauge').children;
-      gg[0].style.left = `${(b / full) * 100}%`; gg[0].style.width = `${(OK_TIME / full) * 100}%`; gg[1].style.width = `${(1.2 / full) * 100}%`;
+    let burn = false;
+    [['oven', 'smoke', 'gauge'], ['oven2', 'smoke2', 'gauge2']].forEach(([ov, sm, ga], n) => {
+      const o = g.ovens[n]; const el = $(ov); if (n) { el.hidden = !g.two; }
+      const b = o ? MENU[o.k].bake : 0; const ok = rule().ok; const hot = !!o && o.t > b + ok; const done = !!o && !hot && o.t >= b; burn = burn || hot;
+      setImg(el.firstElementChild, !o ? 'oven-off' : hot ? 'oven-burn' : 'oven-on');
+      el.classList.toggle('burn', hot); $(sm).hidden = !hot;
+      pill(el.lastElementChild, hot ? '탄다 타!' : done ? '꺼내기!' : '', hot ? 'red go' : 'go');
+      $(ga).hidden = !o; if (!o) return;
+      const full = b + ok + 1.2; const gg = $(ga).children;
+      gg[0].style.left = `${(b / full) * 100}%`; gg[0].style.width = `${(ok / full) * 100}%`; gg[1].style.width = `${(1.2 / full) * 100}%`;
       gg[2].style.left = `${Math.min(97, (o.t / full) * 100)}%`;
-    }
+    });
+    $('stage').classList.toggle('hardmode', g.hard); $('hud').classList.toggle('hardmode', g.hard);
+    const rich = g.hard && !g.two && g.money >= OVEN_COST; // 돈이 모이면 손가락이 잠깐 알려 줘요
+    $('buyOven').hidden = !g.hard || g.two; $('buyOven').classList.toggle('off', !rich); $('hand3').hidden = !(rich && g.ovHand < 7);
     // 치즈냥
     const ch = $('chef'); const mode = burn ? 'panic' : g.mix ? 'work' : '';
     setImg(ch, { panic: 'chef-back-panic', work: 'chef-back-work', '': 'chef-back' }[mode]); ch.className = 'pass ' + mode;
@@ -567,7 +619,7 @@
     g.cust.forEach((c) => {
       if (!c || c.gone) return;
       const r = Math.max(0, c.left / c.wait); c.barEl.firstElementChild.style.transform = `scaleX(${r})`;
-      c.el.classList.toggle('wait', !!jam && c !== jam); c.barEl.classList.toggle('low', r < 0.3); c.barEl.classList.toggle('mid', r >= 0.3 && r < 0.6); face(c, r < 0.3 ? 'angry' : 'wait');
+      c.el.classList.toggle('wait', !!jam && c !== jam); c.barEl.classList.toggle('low', r < 0.3); c.barEl.classList.toggle('mid', r >= 0.3 && r < 0.6); chat(c, r); face(c, r < (g.hard ? 0.45 : 0.3) ? 'angry' : 'wait');
       const s = g.sel >= 0 ? g.rack[g.sel] : null; c.el.classList.toggle('can', !!s && (!s.k || c.want.some((w) => !w.done && w.k === s.k)));
     });
   }
@@ -578,14 +630,16 @@
     if (g.mix && g.clown <= 0) { g.mix.t -= dt; if (g.mix.t <= 0) { g.dough = g.mix.k; g.mix = null; g.bowl = []; if (g.dough === 'fail') { sfx.fart(); FX.stink(110, 940); toast('레시피가 틀렸어요!'); } else { sfx.doughOk(); FX.doughOk(110, 930); } drawBowl(); } else { if (Math.random() < 0.5) FX.mixing(110, 940); drawBowl(); } }
     if (!g.lastCall && g.t <= LAST_CALL) { g.lastCall = true; banner('곧 문 닫아요! 서둘러요!', 1900); sfx.alarm(); flash('rgba(240,50,60,.45)'); quake(); }
     if (g.t <= g.count - 1) { g.count = Math.ceil(g.t); if (g.count > 0) sfx.tick(g.count); } // 5, 4, 3, 2, 1
-    const o = g.oven; let burn = false;
-    if (o) {
-      o.t += dt; const b = MENU[o.k].bake;
-      if (!o.rang && o.t >= b) { o.rang = true; sfx.ding(); FX.ready(750, 940); }
-      burn = o.t > b + OK_TIME;
-      if (burn && !o.burnt) { o.burnt = true; sfx.poof(); sfx.alarm(); FX.smokeOut(750, 900); quake(true); banner('오븐이 타고 있어요!', 1400); g.cust.forEach((c) => { if (c && !c.gone) setTimeout(() => float(cx(c), 640, '콜록!', true), rnd(700, 1500)); }); }
-      if (burn && Math.random() < dt * 9) FX.smoulder(750, 830);
-    }
+    let burn = false;
+    g.ovens.forEach((o, n) => {
+      if (!o) return;
+      const [ox, oy] = OV[n]; o.t += dt; const b = MENU[o.k].bake;
+      if (!o.rang && o.t >= b) { o.rang = true; sfx.ding(); FX.ready(ox, oy); }
+      const hot = o.t > b + rule().ok; burn = burn || hot;
+      if (hot && !o.burnt) { o.burnt = true; sfx.poof(); sfx.alarm(); FX.smokeOut(ox, 900); quake(true); banner('오븐이 타고 있어요!', 1400); g.cust.forEach((c) => { if (c && !c.gone) setTimeout(() => float(cx(c), 640, '콜록!', true), rnd(700, 1500)); }); }
+      if (hot && Math.random() < dt * 9) FX.smoulder(ox, 830);
+    });
+    if (g.hard && !g.two && g.money >= OVEN_COST) g.ovHand += dt;
     g.peak = Math.max(0, g.peak - dt);
     if (g.clown > 0) { g.clown -= dt; if (g.clown <= 0) { g.clown = 0; street(false); crowd(); banner('손님이 몰려와요!', 1500); } }
     if (g.peaks.length && past >= g.peaks[0]) { g.peaks.shift(); startPeak(PEAK_TIME, '피크타임! 수입 2배'); }
@@ -593,14 +647,14 @@
     g.lull = Math.max(0, g.lull - dt);
     // 손님 기다림 (탄 냄새가 나면 1.7배 빨리 화나요)
     const jam = boss(); // 진상 때문에 못 받는 동안 다른 손님은 천천히 지쳐요
-    g.cust.forEach((c) => { if (!c || c.gone) return; c.left -= dt * (burn ? 1.7 : 1) * (jam && c !== jam ? 0.5 : 1); mutter(c, dt); if (c.left <= 0) angryLeave(c, '장사 그딴식으로<br>하지마!', 1); });
+    g.cust.forEach((c) => { if (!c || c.gone) return; c.left -= dt * (burn ? 1.7 : 1) * (jam && c !== jam ? 0.5 : 1); mutter(c, dt); if (c.left <= 0) angryLeave(c, '장사 그딴식으로<br>하지마!', rule().fine); });
     g.empty = g.cust.some(Boolean) ? 0 : g.empty + dt;
     if (g.lull > 0 && g.empty > 8) { g.lull = 0; g.spawn = 0; }
     if ((g.lull <= 0 || g.vip) && g.t > 6 && g.clown <= 0) {
       g.spawn -= dt;
       if (g.spawn <= 0) {
         const free = [0, 1, 2].filter((i) => !g.cust[i]);
-        if (free.length) { newCustomer(pick(free)); if (g.crowd) g.crowd -= 1; g.spawn = g.crowd ? rnd(0.5, 1) : g.peak > 0 ? rnd(1, 2.2) : rnd(5.2, 8.2) - (past / PLAY) * 1.6; } else g.spawn = g.crowd ? 0.3 : 0.8;
+        if (free.length) { newCustomer(pick(free)); if (g.crowd) g.crowd -= 1; g.spawn = g.crowd ? rnd(0.5, 1) : g.peak > 0 ? rnd(1, 2.2) : (rnd(5.2, 8.2) - (past / PLAY) * 1.6) * rule().gap * (g.first ? 1.2 : 1); } else g.spawn = g.crowd ? 0.3 : 0.8;
       }
     }
     if (g.t <= 0) { g.t = 0; end(); }
@@ -645,7 +699,7 @@
     } else {
       const up = d.i > 0 ? d.rows[d.i - 1] : d.rows[d.rows.length - 1]; if (!up) return;
       const gap = Math.max(1, up.score - d.me + (up.score === d.me ? 1 : 0));
-      bigChase(`${when} ${d.i > 0 ? d.i : d.rows.length}위`, `${up.name}님까지`, `${won(gap)}!`, d.i > 0 ? `지금 나는 ${d.i + 1}위` : '이번 판에 순위에 올라가 봐요', kind, ms, up);
+      bigChase(`${when} ${d.i > 0 ? d.i : d.rows.length}위`, `${up.name}님까지`, `${won(gap)}!`, d.i > 0 ? lounge && !d.today && d.i === 1 ? '역대 1위를 넘으면 500토큰!' : `지금 나는 ${d.i + 1}위` : '이번 판에 순위에 올라가 봐요', kind, ms, up);
     }
     sfx.chase();
   }
@@ -658,25 +712,73 @@
 
   // ---------- 카드 ----------
   const show = (h) => { music(null); $('card').innerHTML = h; $('panel').hidden = false; $('panel').scrollTop = 0; };
-  const recipes = () => `<div class="rec">${KINDS.map((k) => {
+  const recipes = () => `<div class="rec">${ALL.map((k) => {
     const m = MENU[k];
-    return `<div>${img(m.final, 'main')}<b>${m.name}<em>${won(m.price)}</em></b>${m.need.map((n) => img('ing-' + n)).join('')}${k === 'cake' ? `<s>굽고</s>${img('ing-strawberry')}` : ''}</div>`;
+    if (k === 'whole' && !wholeOpen()) return `<div class="lock">${img(m.final, 'main')}<b>??? 케이크<em>지금까지 번 돈 ${man(WHOLE_AT)}이면 오픈!</em></b></div>`;
+    return `<div${k === 'whole' ? ' class="long"' : ''}>${img(m.final, 'main')}<b>${m.name}<em>${won(m.price)}</em></b>${m.need.map((n) => img('ing-' + n)).join('')}${m.top ? `<s>굽고</s>${img('ing-strawberry')}` : ''}</div>`;
   }).join('')}</div>`;
+  // 노멀·하드 고르기 (하드는 열리기 전까지 뿌옇게, 안 눌려요)
+  const modePick = () => {
+    const open = hardOpen(); const now = open ? mode : 'normal';
+    return `<div class="mode" role="group" aria-label="난이도"><button id="mNormal" aria-pressed="${now === 'normal'}">노멀</button><button id="mHard" aria-pressed="${now === 'hard'}" ${open ? '' : 'disabled'}>${open ? '' : '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>'}하드</button></div><p class="modeSay">${!open ? `한 판에 ${man(HARD_AT)} 벌면 하드 오픈!` : now === 'hard' ? '진상도 단골도 우르르! 손님이 급해요' : '편하게 즐기는 기본 모드'}</p>`;
+  };
+  function wirePick() {
+    const box = $('pick'); if (!box) return;
+    box.innerHTML = modePick();
+    ['normal', 'hard'].forEach((m) => { $(m === 'hard' ? 'mHard' : 'mNormal').onclick = () => { setMode(m); sfx.tap(); wirePick(); }; });
+  }
   function startCard() {
     show(`<div class="hero">${img('tuxedo-wait')}${img('chef', 'big')}${img('calico-wait')}</div><h1>고양이 빵집</h1>
-      <p>3분 동안 돈을 최대한 많이 벌어요!</p>${recipes()}
-      <ul class="tips"><li>재료를 담고 <b>섞기</b>, 오븐에 넣고 <b>초록 칸</b>에서 꺼내요</li><li>손님을 누르면 맞는 빵을 건네요</li><li>탄 빵이나 덜 익은 빵을 주면 환불해야 해요</li></ul>
+      <p>3분 동안 돈을 최대한 많이 벌어요!</p>${lounge ? '<p class="token">오늘 랭킹 1위가 되면 <b>200토큰</b></p>' : ''}<div id="pick"></div>${recipes()}
+      <p class="how">재료 담기 → 섞기 → 오븐 → <b>초록 칸</b>에서 꺼내서 손님 누르기</p>
       <button class="btn" id="go">장사 시작!</button><button class="btn sub" id="home">놀이터로</button>`);
-    $('go').onclick = start; $('home').onclick = goHome;
+    wirePick(); $('go').onclick = start; $('home').onclick = goHome;
   }
-  function pauseCard(book) {
+  const RULES = () => [
+    ['장사', ['한 판은 <b>3분</b>이에요. 마지막 20초에는 서둘러요!', '재료를 잘못 섞으면 <b>망한 반죽</b>이 돼요. 버리기를 누르거나... 손님에게 줘도 돼요', '빵을 먼저 누르고 손님을 누르면 아무 빵이나 줄 수 있어요', '안 시킨 빵을 주면 손님의 참을성이 줄어요']],
+    ['돈', ['빨리 주면 팁 <b>+1,000원</b>', '<b>5번 연속</b> 성공할 때마다 +3,000원', '<b>피크타임</b>에는 수입 2배', '탄 빵, 덜 익은 빵, 망한 반죽을 주면 환불', '딸기 없는 케이크는 <b>반값</b>이고 연속 기록이 끊겨요']],
+    ['손님', ['<b>진상</b>이 오면 진상부터 줘야 해요. 잘 달래면 수고비 5,000원, 놓치면 벌금', `<b>단골 VIP</b>는 ${VIP_EVERY}번 연속 성공하면 와요. 2배로 내요`, '<b>턱시도 고양이</b>는 딸기케익만 먹어요', '<b>단체 주문</b>은 다 주면 +8,000원, <b>이것만 줘!</b> 손님은 +3,000원']],
+    ['손님이 없을 때', [`<b>광고</b> ${man(AD_COST)}: 단골과 진상이 우르르! ${AD_TIME}초 동안 수입 ${AD_MULT}배`, `<b>호객</b> 무료: ${CLOWN_TIME}초 춤추면 평범한 손님들이 와요. 오븐은 계속 돌아가요`]],
+    ['하드 모드', [`한 판에 <b>${man(HARD_AT)}</b>을 벌면 열려요`, '진상과 단골이 많이 오고, 손님이 더 빨리 화내요', `빵이 더 빨리 타고, 놓치면 벌금 ${won(MODES.hard.fine)}`, `${man(OVEN_COST)}을 내면 <b>오븐 한 대 더!</b> 그 판에서만 써요`]],
+    ['초코 홀케이크', [`지금까지 번 돈이 <b>${man(WHOLE_AT)}</b>이면 열려요`, `오래 구워야 하지만 하나에 <b>${won(MENU.whole.price)}</b>! 단골이 자주 찾아요`]],
+  ].map(([t, l]) => `<h3>${t}</h3><ul class="tips">${l.map((x) => `<li>${x}</li>`).join('')}</ul>`).join('');
+  // 레시피·규칙 카드. tab: '레시피' 또는 '규칙', stop: 잠깐 멈춤 버튼으로 열었는지
+  function pauseCard(stop, tab = 'recipe') {
     if (!G || !G.on || G.paused) return;
     G.paused = true;
-    show(`<h2>${book ? '레시피' : '잠깐 멈췄어요'}</h2>${recipes()}<ul class="tips"><li>재료를 잘못 섞으면 <b>망한 반죽</b>이 돼요. 버리기를 누르거나... 손님에게 줘도 돼요</li><li>빵을 누르고 <b>손님</b>을 누르면 뭐든 줄 수 있어요. 딸기 없는 케익은 반값!</li><li>가게가 <b>텅 비었을 때</b> 손님을 모을 수 있어요</li><li><b>광고</b>: 5만 원을 내면 <b>단골 VIP와 진상</b>이 우르르! 25초 동안 수입 3배라 제대로 팔면 대박</li><li><b>호객</b>: 무료! 거리에서 6초 동안 춤추면 평범한 손님들이 와요. 오븐은 계속 돌아가요</li><li><b>진상 손님</b>이 오면 진상부터 줘야 해요! 잘 달래면 수고비 5,000원, 놓치면 벌금</li><li><b>10번 연속 성공</b>하면 단골 VIP가 와서 2배로 내요</li><li><b>턱시도 고양이</b>는 딸기케익만 먹어요</li></ul>
-      <button class="btn" id="go">계속하기</button>${book ? '' : '<div class="two"><button class="btn sub" id="music2"></button><button class="btn sub" id="mute2"></button></div><button class="btn sub" id="quit">장사 끝내기</button>'}`);
+    show(`${stop ? '<h2>잠깐 멈췄어요</h2>' : ''}<div class="mode tabs"><button id="tRecipe">레시피</button><button id="tRule">규칙</button></div><div id="tabBox"></div>
+      <div class="foot"><button class="btn" id="go">계속하기</button>${stop ? '<div class="two"><button class="btn sub" id="music2"></button><button class="btn sub" id="mute2"></button></div><button class="btn sub" id="quit">장사 끝내기</button>' : ''}</div>`);
+    const turn = (t) => { $('tRecipe').setAttribute('aria-pressed', t === 'recipe'); $('tRule').setAttribute('aria-pressed', t === 'rule'); $('tabBox').className = t; $('tabBox').innerHTML = t === 'rule' ? RULES() : `${recipes()}<p>재료 담기 → 섞기 → 오븐 → 초록 칸에서 꺼내기</p>`; $('tabBox').scrollTop = 0; };
+    $('tRecipe').onclick = () => turn('recipe'); $('tRule').onclick = () => turn('rule'); turn(tab);
     $('go').onclick = resume;
-    if (!book) { $('quit').onclick = closeCard; $('mute2').onclick = toggleMute; $('music2').onclick = toggleMusic; drawMute(); }
+    if (stop) { $('quit').onclick = closeCard; $('mute2').onclick = toggleMute; $('music2').onclick = toggleMusic; drawMute(); }
   }
+  // ---------- 새로 열린 것 알리기 ----------
+  // 볼 소식이 있으면 창을 띄우고 true. after(고른 뒤 할 일)
+  function news(after) {
+    const hardNew = hardOpen() && !(save.seen & 1); const wholeNew = wholeOpen() && !(save.seen & 2);
+    if (!hardNew && !wholeNew) return false;
+    const el = $('news'); const close = () => { el.hidden = true; wirePick(); refreshNotes(); };
+    if (wholeNew) {
+      el.innerHTML = `<div class="card"><div class="hero">${img('whole-done', 'big')}</div><h2>초코 홀케이크 오픈!</h2><div class="total small">하나에 ${won(MENU.whole.price)}</div><p>이제 손님들이 홀케이크를 찾아요.<br>오래 구워지니까 미리 준비해요!</p><div class="needs">${MENU.whole.need.map((n) => img('ing-' + n)).join('')}<s>굽고</s>${img('ing-strawberry')}</div><div class="tapme"><button class="btn" id="nGo">좋아, 팔아 보자!</button><img src="./img/point.svg" alt=""></div></div>`;
+      $('nGo').onclick = () => { markSeen(2); close(); if (!news(after)) after(); };
+    } else {
+      el.innerHTML = `<div class="card hardcard"><div class="hero">${img('gray-angry')}${img('chef', 'big')}${img('white-happy')}</div><h2>하드 모드 오픈!</h2><p>진상과 단골이 우르르 몰려와요.<br>손님은 급하지만 <b>더 크게</b> 벌 수 있어요!<br>${man(OVEN_COST)}이면 오븐도 한 대 더!</p><div class="tapme"><button class="btn" id="nGo">하드 도전!</button><img src="./img/point.svg" alt=""></div><button class="btn sub" id="nNo">노멀로 할래요</button></div>`;
+      $('nGo').onclick = () => { markSeen(1); setMode('hard'); close(); start(); };
+      $('nNo').onclick = () => { markSeen(1); setMode('normal'); close(); after(); };
+    }
+    el.hidden = false; FX.party(80); sfx.vip(); return true;
+  }
+  // '홀케이크 오픈까지 00만원!' 잠깐 띄우기
+  let goalT = 0;
+  function goal() {
+    if (wholeOpen()) return;
+    const el = $('goal'); el.hidden = true; void el.offsetWidth;
+    el.innerHTML = `${img('whole-done')}<span>홀케이크 오픈까지<b>${man(WHOLE_AT - save.lifetime)}!</b><i><u style="width:${Math.max(3, (save.lifetime / WHOLE_AT) * 100)}%"></u></i></span>`;
+    el.hidden = false; clearTimeout(goalT); goalT = setTimeout(() => { el.hidden = true; }, 3400);
+  }
+  const quiet = (g, f) => { const t = setInterval(() => { if (G !== g || g.left) clearInterval(t); else if ($('chase').hidden) { clearInterval(t); f(); } }, 200); }; // 추격 화면이 끝난 뒤에
+  const refreshNotes = () => { const n = $('noteL'); if (n) n.innerHTML = noteRecipe(); };
   const stats = (g) => `<div class="stats"><div><b>${g.sold}</b>판 빵</div><div><b>${g.lost}</b>놓친 손님</div><div><b>${g.bestCombo}</b>최고 연속</div></div>`;
   // 장사를 일찍 끝내기: 어느 버튼을 눌러도 지금까지 번 돈이 기록돼요
   function closeCard() {
@@ -684,11 +786,11 @@
     G.paused = true;
     show(`<button class="x" id="back" aria-label="닫고 계속 팔기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       <div class="hero">${img('chef', 'big')}</div><h2>오늘 장사 끝!</h2><div class="total">${won(G.money)}</div>${stats(G)}
-      <button class="btn" id="go">한 판 더</button><button class="btn sub" id="fin">게임 끝내기</button>`);
+      <div id="pick"></div><button class="btn" id="go">한 판 더</button><button class="btn sub" id="fin">게임 끝내기</button>`);
     const g = G;
-    const close = () => { if (!g.on) return false; g.on = false; music(null); cancelAnimationFrame(raf); saving = finishSave(g.money); return true; };
-    $('back').onclick = resume;
-    $('go').onclick = () => { if (close()) start(); };
+    const close = () => { if (!g.on) return false; g.on = false; music(null); cancelAnimationFrame(raf); saving = finishSave(g.money); return true; }; const saving0 = Promise.race([ready, new Promise((ok) => setTimeout(ok, 2500))]);
+    wirePick(); $('back').onclick = resume;
+    $('go').onclick = () => { if (close()) saving0.then(() => { if (!news(start)) start(); }); };
     $('fin').onclick = () => { if (close()) { clearStage(); $('hud').hidden = true; leaveGame(); } };
   }
   // 기록이 다 저장된 뒤에 나가요
@@ -701,12 +803,12 @@
   function resume() { $('panel').hidden = true; G.paused = false; G.last = performance.now(); }
   function goHome() { if (window.MiniHub && window.MiniHub.exit) window.MiniHub.exit(); else startCard(); }
   function clearStage() {
-    $('customers').innerHTML = ''; $('fx').innerHTML = ''; FX.clear(); closeChase(); ['banner', 'toast', 'ad', 'wind', 'smoke', 'gauge', 'queue', 'hand1', 'hand2'].forEach((i) => { $(i).hidden = true; });
-    $('stage').classList.remove('peak'); $('hud').classList.remove('hurry'); street(false);
+    $('customers').innerHTML = ''; $('fx').innerHTML = ''; FX.clear(); closeChase(); ['banner', 'toast', 'ad', 'wind', 'smoke', 'smoke2', 'gauge', 'gauge2', 'queue', 'hand1', 'hand2', 'hand3', 'oven2', 'buyOven'].forEach((i) => { $(i).hidden = true; });
+    $('stage').classList.remove('peak', 'hardmode'); $('hud').classList.remove('hurry', 'hardmode'); street(false);
   }
   function start() {
-    clearStage(); G = fresh(); $('panel').hidden = true; $('hud').hidden = false; fit();
-    drawBowl(); drawRack(); draw(); sfx.peak(); banner('어서오세요!', 1100);
+    clearStage(); G = fresh(); $('panel').hidden = true; $('news').hidden = true; $('goal').hidden = true; refreshNotes(); $('hud').hidden = false; fit();
+    drawBowl(); drawRack(); draw(); sfx.peak(); banner(G.hard ? '하드 모드! 어서오세요!' : '어서오세요!', 1100);
     G.last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
     const g = G;
     saving.catch(() => {}).then(board).then((d) => {
@@ -722,12 +824,12 @@
     show(`<div class="hero">${img(g.money >= 60 ? 'chef' : 'chef-panic', 'big')}</div><h2>${record ? '내 최고 기록!' : '오늘 장사 끝!'}</h2>
       <div class="total">${won(g.money)}</div>
       ${stats(g)}
-      <p id="saved">기록 저장 중...</p><button class="btn" id="go">한 판 더</button><button class="btn sub" id="fin">게임 끝내기</button>`);
-    $('go').onclick = start; $('fin').onclick = leaveGame;
+      <p id="saved">기록 저장 중...</p><div id="pick"></div><button class="btn" id="go">한 판 더</button><button class="btn sub" id="fin">게임 끝내기</button>`);
+    wirePick(); $('go').onclick = () => { if (!news(start)) start(); }; $('fin').onclick = () => { g.left = true; $('goal').hidden = true; leaveGame(); };
     FX.party(record ? 150 : 90); sfx.cheer();
     saving = finishSave(g.money);
-    saving.then(board).then((d) => { if (G === g && !$('panel').hidden) showChase(d, false); }).catch(() => {});
-    saving.then(() => { const e = $('saved'); if (e) e.innerHTML = `내 최고 ${won(save.best)}<br>지금까지 번 돈 ${won(save.lifetime)}`; });
+    saving.then(board).then((d) => { if (G === g && !$('panel').hidden) showChase(d, false); }).catch(() => {}).then(() => { if (!g.left) quiet(g, () => { refreshNotes(); if (!news(() => {})) goal(); }); });
+    saving.then(() => { wirePick(); const e = $('saved'); if (e) e.innerHTML = `내 최고 ${won(save.best)}<br>지금까지 번 돈 ${won(save.lifetime)}`; });
   }
 
   // ---------- 버튼 연결 ----------
@@ -739,13 +841,20 @@
   });
   for (let i = 0; i < 4; i += 1) { const b = document.createElement('button'); b.className = 'slot'; on(b, () => tapRack(i)); $('rack').append(b); }
   $('adBtn').lastElementChild.innerHTML = `광고<small>(${AD_COST / 10}만원)</small>`;
-  ['hand1', 'hand2'].forEach((id) => { if ($(id)) return; const i = document.createElement('img'); i.id = id; i.className = 'hand'; i.src = './img/point.svg'; i.alt = ''; i.hidden = true; $('stage').insertBefore(i, $('fx')); });
+  // 더 들인 오븐, 오븐 사기, 소식 창, 레시피·규칙 버튼
+  const put = (tag, id, html, before, label) => { const e = document.createElement(tag); e.id = id; e.hidden = true; e.innerHTML = html; if (label) e.setAttribute('aria-label', label); before.parentNode.insertBefore(e, before); return e; };
+  put('button', 'oven2', `<img src="${src('oven-off')}" alt=""><span class="pill" hidden></span>`, $('trash'), '두 번째 오븐');
+  put('div', 'gauge2', '<i class="ok"></i><i class="bad"></i><b></b>', $('trash')); put('div', 'smoke2', `<img src="${src('smoke-black')}" alt="">`, $('trash'));
+  put('button', 'buyOven', `<img src="${src('oven-off')}" alt=""><span>오븐 한 대 더<b>${man(OVEN_COST)}</b></span>`, $('trash'), '오븐 한 대 더 사기');
+  put('section', 'news', '', $('chase')).className = 'wrap'; put('div', 'goal', '', $('chase')).setAttribute('role', 'status');
+  { const b = $('book'); const w = document.createElement('div'); w.id = 'books'; b.replaceWith(w); w.innerHTML = '<button id="book" class="door">레시피</button><button id="ruleBtn" class="door">규칙</button>'; }
+  ['hand1', 'hand2', 'hand3'].forEach((id) => { if ($(id)) return; const i = document.createElement('img'); i.id = id; i.className = 'hand'; i.src = './img/point.svg'; i.alt = ''; i.hidden = true; $('stage').insertBefore(i, $('fx')); });
   FX.attach($('spark')); $('chase').addEventListener('pointerdown', () => { if (performance.now() - chaseAt > 600) closeChase(); }); // 누르면 바로 넘어가요
-  on($('mixer'), tapMixer); on($('oven'), tapOven); on($('trash'), tapTrash); on($('adBtn'), tapAd); on($('clownBtn'), tapClown);
-  on($('book'), () => { if (live()) pauseCard(true); });
-  $('pause').onclick = () => pauseCard(false);
+  on($('mixer'), tapMixer); on($('oven'), () => tapOven(0)); on($('oven2'), () => tapOven(1)); on($('buyOven'), buyOven); on($('trash'), tapTrash); on($('adBtn'), tapAd); on($('clownBtn'), tapClown);
+  on($('book'), () => { if (live()) pauseCard(false, 'recipe'); }); on($('ruleBtn'), () => { if (live()) pauseCard(false, 'rule'); });
+  $('pause').onclick = () => pauseCard(true);
   $('close').onclick = closeCard;
-  document.addEventListener('visibilitychange', () => { if (document.hidden) pauseCard(false); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pauseCard(true); });
   // ---------- 화면 확대 막기 (두 번 톡톡, 두 손가락 벌리기) ----------
   const hard = { passive: false };
   const stopZoom = (e) => { if (e.cancelable) e.preventDefault(); };
@@ -764,7 +873,8 @@
   }, hard);
   document.addEventListener('contextmenu', (e) => e.preventDefault());
   // 그림 미리 받아 두기 (처음 바뀔 때 깜빡이지 않게)
-  [...CATS.flatMap((c) => ['wait', 'happy', 'angry'].map((f) => `${c}-${f}`)), 'sunglasses', ...KINDS.flatMap((k) => [`${MENU[k].art}-raw`, `${MENU[k].art}-burnt`, MENU[k].final]), 'cake-sponge', 'dough', 'dough-choco', 'mixer-on', 'mixer-ready', 'oven-on', 'oven-burn', 'chef-back-work', 'chef-back-panic', 'chef-clown', 'chef-panic', 'street'].forEach((n) => { new Image().src = src(n); });
+  [...CATS.flatMap((c) => ['wait', 'happy', 'angry'].map((f) => `${c}-${f}`)), 'sunglasses', ...ALL.flatMap((k) => [`${MENU[k].art}-raw`, `${MENU[k].art}-burnt`, MENU[k].final]), 'cake-sponge', 'whole-sponge', 'dough', 'dough-choco', 'mixer-on', 'mixer-ready', 'oven-on', 'oven-burn', 'chef-back-work', 'chef-back-panic', 'chef-clown', 'chef-panic', 'street'].forEach((n) => { new Image().src = src(n); });
   ['coin', 'crown', 'dough-fail', 'swirl', 'say-americano'].forEach((n) => { new Image().src = `./img/${n}.svg`; });
   fit(); startCard();
+  ready.then(() => { if (G || $('panel').hidden) return; startCard(); refreshNotes(); if (!news(() => {}) && save.plays > 0) goal(); });
 })();
