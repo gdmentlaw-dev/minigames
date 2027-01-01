@@ -20,6 +20,7 @@
   const AD_MULT = 3;           // 광고 효과: 수입 몇 배
   const AD_COST = 50;          // 광고비 (50 = 5만 원)
   const CLOWN_TIME = 6;        // 거리에서 춤추는 시간
+  const AD_CROWD = ['vip', 'rude', 'vip', 'rude', 'vip', 'rude', 'vip']; // 광고를 보고 오는 큰손들 (단골 VIP와 진상)
   const VIP_EVERY = 10;        // 몇 번 연속 성공하면 단골 VIP가 오는지
   const LAST_CALL = 20;        // 문 닫기 몇 초 전부터 서두르는지
   const CROWD = [5, 7];        // 호객·광고로 몰려오는 손님 수 (최소, 최대)
@@ -234,7 +235,7 @@
   const fresh = () => ({
     on: true, paused: false, t: PLAY, last: 0, money: 0, combo: 0, bestCombo: 0,
     bowl: [], mix: null, dough: null, oven: null, rack: [null, null, null, null], sel: -1,
-    cust: [null, null, null], spawn: 0.7, empty: 0, peak: 0, mult: 2, clown: 0, crowd: 0, ads: 0, vip: 0, hold: 0, lastCall: false, count: 6,
+    cust: [null, null, null], spawn: 0.7, empty: 0, peak: 0, mult: 2, clown: 0, crowd: 0, ads: 0, vip: 0, rich: [], hold: 0, lastCall: false, count: 6,
     peaks: [rnd(38, 62), rnd(100, 135)], lulls: [rnd(24, 32), rnd(74, 88), rnd(138, 146)], lull: 0,
     sold: 0, lost: 0, burnt: 0, n: 0,
   });
@@ -289,7 +290,10 @@
       else if (r < 0.3 + late * 0.06) type = 'picky';
       else if (r < 0.4 + late * 0.08 && !G.cust.some((c) => c && c.type === 'group')) type = 'group';
     }
-    if (G.vip) { G.vip -= 1; type = 'vip'; }
+    if (G.vip) { G.vip -= 1; type = 'vip'; } else if (G.rich.length) { // 광고 큰손: 진상은 한 번에 한 마리만
+      const k = Math.max(0, G.rich.findIndex((t) => t !== 'rude' || !boss()));
+      type = boss() && G.rich[k] === 'rude' ? 'normal' : G.rich[k]; G.rich.splice(k, 1);
+    }
     const used = G.cust.filter(Boolean).map((c) => c.cat);
     const pool = (type === 'rude' || type === 'group' ? RUDE_CATS : CATS).filter((x) => !used.includes(x));
     const cat = pick(pool.length ? pool : CATS);
@@ -466,7 +470,7 @@
     if (G.money < AD_COST) { toast(`광고비 ${won(AD_COST)}이 필요해요`); return; }
     addMoney(-AD_COST); G.ads += 1; float(670, 1120, `-${won(AD_COST)}`, true);
     $('ad').hidden = false; setTimeout(() => { $('ad').hidden = true; }, 2600);
-    startPeak(AD_TIME, `광고 대박! 수입 ${AD_MULT}배`, AD_MULT); crowd();
+    startPeak(AD_TIME, `큰손들이 몰려와요! 수입 ${AD_MULT}배`, AD_MULT); crowd(); G.rich = [...AD_CROWD]; G.crowd = G.rich.length;
   }
   function tapClown() {
     if (!live()) return;
@@ -534,7 +538,7 @@
     const lonely = g.empty > 0.8 && g.clown <= 0;
     $('wind').hidden = !lonely; $('clownBtn').classList.toggle('call', lonely); $('adBtn').classList.toggle('call', lonely && g.money >= AD_COST);
     $('hand1').hidden = !(lonely && g.money >= AD_COST); $('hand2').hidden = !lonely; // 또잉또잉 손가락
-    $('queue').hidden = !g.crowd; if (g.crowd) $('queue').textContent = `밖에 줄 선 손님 ${g.crowd}마리`;
+    $('queue').hidden = !g.crowd; if (g.crowd) $('queue').textContent = `밖에 줄 선 ${g.rich.length ? '큰손' : '손님'} ${g.crowd}마리`;
     if (g.clown > 0) { const b2 = $('street').querySelector('.left i'); if (b2) b2.style.transform = `scaleX(${g.clown / CLOWN_TIME})`; }
     // 손님
     const jam = boss();
@@ -646,7 +650,7 @@
   function pauseCard(book) {
     if (!G || !G.on || G.paused) return;
     G.paused = true;
-    show(`<h2>${book ? '레시피' : '잠깐 멈췄어요'}</h2>${recipes()}<ul class="tips"><li>재료를 잘못 섞으면 <b>망한 반죽</b>이 돼요. 버리기를 누르거나... 손님에게 줘도 돼요</li><li>빵을 누르고 <b>손님</b>을 누르면 뭐든 줄 수 있어요. 딸기 없는 케익은 반값!</li><li>가게가 <b>텅 비었을 때</b> 손님을 모을 수 있어요</li><li><b>광고</b>: 5만 원을 내면 손님이 몰리고 25초 동안 수입 3배</li><li><b>호객</b>: 무료! 거리에서 6초 동안 춤춰요. 오븐은 계속 돌아가요</li><li><b>진상 손님</b>이 오면 진상부터 줘야 해요! 잘 달래면 수고비 5,000원, 놓치면 벌금</li><li><b>10번 연속 성공</b>하면 단골 VIP가 와서 2배로 내요</li><li><b>턱시도 고양이</b>는 딸기케익만 먹어요</li></ul>
+    show(`<h2>${book ? '레시피' : '잠깐 멈췄어요'}</h2>${recipes()}<ul class="tips"><li>재료를 잘못 섞으면 <b>망한 반죽</b>이 돼요. 버리기를 누르거나... 손님에게 줘도 돼요</li><li>빵을 누르고 <b>손님</b>을 누르면 뭐든 줄 수 있어요. 딸기 없는 케익은 반값!</li><li>가게가 <b>텅 비었을 때</b> 손님을 모을 수 있어요</li><li><b>광고</b>: 5만 원을 내면 <b>단골 VIP와 진상</b>이 우르르! 25초 동안 수입 3배라 제대로 팔면 대박</li><li><b>호객</b>: 무료! 거리에서 6초 동안 춤추면 평범한 손님들이 와요. 오븐은 계속 돌아가요</li><li><b>진상 손님</b>이 오면 진상부터 줘야 해요! 잘 달래면 수고비 5,000원, 놓치면 벌금</li><li><b>10번 연속 성공</b>하면 단골 VIP가 와서 2배로 내요</li><li><b>턱시도 고양이</b>는 딸기케익만 먹어요</li></ul>
       <button class="btn" id="go">계속하기</button>${book ? '' : '<div class="two"><button class="btn sub" id="music2"></button><button class="btn sub" id="mute2"></button></div><button class="btn sub" id="quit">장사 끝내기</button>'}`);
     $('go').onclick = resume;
     if (!book) { $('quit').onclick = closeCard; $('mute2').onclick = toggleMute; $('music2').onclick = toggleMusic; drawMute(); }
