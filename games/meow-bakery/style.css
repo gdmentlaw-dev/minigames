@@ -69,6 +69,12 @@ img{display:block;-webkit-user-drag:none;pointer-events:none}
 .coin{position:absolute;left:450px;top:640px;margin:-45px 0 0 -45px;will-change:transform}
 .cash{position:absolute;left:450px;top:560px;transform:translate(-50%,-50%);font-size:78px;line-height:1;white-space:nowrap;color:#F0A01C;-webkit-text-stroke:16px #fff;paint-order:stroke fill;z-index:2;animation:cash 1.1s cubic-bezier(.3,1.6,.6,1) both}
 .cash.big{font-size:124px;color:#F0552E;-webkit-text-stroke:22px #FFF3A8}
+/* 단골 VIP */
+.cust .body .crown{inset:auto;left:88px;top:-34px;width:114px;height:auto}
+.cust.vip .bubble{bottom:312px;border-color:#E9A21C;box-shadow:0 0 0 6px #FFE58A}.cust.vip .bubble::after{border-color:#E9A21C}
+.cust.vip.can .bubble{box-shadow:0 0 0 9px #FFD84D}
+.tag.vip{background:#E9A21C}
+#hud.hurry .chip:first-child{animation:pulse .5s ease-in-out infinite}
 /* 진상이 버티는 동안 */
 .cust.wait .bubble{filter:grayscale(.85);opacity:.6}
 .cust.nudge .bubble{animation:shakebig .14s linear 3}

@@ -16,6 +16,8 @@
   const AD_MULT = 3;           // 광고 효과: 수입 몇 배
   const AD_COST = 50;          // 광고비 (50 = 5만 원)
   const CLOWN_TIME = 6;        // 거리에서 춤추는 시간
+  const VIP_EVERY = 10;        // 몇 번 연속 성공하면 단골 VIP가 오는지
+  const LAST_CALL = 20;        // 문 닫기 몇 초 전부터 서두르는지
   const CROWD = [5, 7];        // 호객·광고로 몰려오는 손님 수 (최소, 최대)
   const INGS = [['flour', '밀가루'], ['milk', '우유'], ['butter', '버터'], ['choco', '초코칩'], ['strawberry', '딸기']];
   const MENU = {
@@ -34,6 +36,7 @@
     rude: { wait: [19, 22], tag: '진상 손님' },
     picky: { wait: [42, 46], tag: '이것만 줘!' },
     group: { wait: [52, 58], tag: '단체 주문' },
+    vip: { wait: [40, 44], tag: '단골 VIP' },
   };
   const keyOf = (l) => [...new Set(l)].sort().join('+');
   const BY_KEY = Object.fromEntries(KINDS.map((k) => [keyOf(MENU[k].need), k]));
@@ -99,6 +102,7 @@
       beep(list, 'sine', big ? 0.075 : 0.06);
       if (big) beep([[1047, 0, 0.1], [1319, 0.08, 0.1], [1568, 0.16, 0.1], [2093, 0.24, 0.35]], 'square', 0.045);
     },
+    tick: (n) => beep([[n === 1 ? 1320 : 880, 0, 0.12]], 'square', 0.05),
     bad: () => beep([[230, 0, 0.16], [165, 0.14, 0.3]], 'sawtooth', 0.07),
     alarm: () => beep([[740, 0, 0.12], [590, 0.16, 0.12]], 'square', 0.05),
     peak: () => beep([[659, 0, 0.1], [784, 0.1, 0.1], [988, 0.2, 0.1], [1319, 0.3, 0.3]], 'square', 0.06),
@@ -114,7 +118,7 @@
       ['F', 77, 0, 81, 0, 84, 0, 81, 77], ['G', 79, 0, 83, 0, 86, 0, 83, 79], ['C', 84, 0, 79, 0, 76, 0, 79, 0], ['C', 84, 0, 0, 0, 0, 0, 0, 0]],
     dance: [['G', 79, 83, 86, 83, 91, 0, 86, 0], ['C', 88, 84, 88, 91, 88, 84, 79, 0], ['D', 90, 88, 86, 84, 81, 78, 74, 78], ['G', 79, 83, 86, 88, 91, 0, 91, 0]],
   };
-  const BPM = { shop: 104, peak: 136, dance: 160 };
+  const BPM = { shop: 104, peak: 136, hurry: 158, dance: 160 };
   const M = { mode: null, song: '', pos: 0, next: 0, out: null, timer: 0, noise: null };
   function tone(m, t, d, v, type) {
     const o = ac.createOscillator(); const g = ac.createGain();
@@ -136,7 +140,7 @@
       if (note) { tone(note, t, dance ? 0.28 : 0.5, 0.1, dance ? 'square' : 'triangle'); tone(note + 12, t, 0.22, dance ? 0.05 : 0.028, 'sine'); }
       if (i % 4 === 0) tone(low + (i === 4 ? 7 : 0), t, 0.32, 0.15, 'triangle');
       if (i % 4 === 2) chord.forEach((c) => tone(c, t, 0.16, 0.036, 'triangle'));
-      if (dance || M.mode === 'peak') tick(t, i % 4 === 2 ? 0.16 : 0.06, i % 4 === 2 ? 2500 : 7000);
+      if (dance || M.mode !== 'shop') tick(t, i % 4 === 2 ? 0.16 : 0.06, i % 4 === 2 ? 2500 : 7000);
       M.pos += 1; M.next += 30 / BPM[M.mode];
     }
   }
@@ -187,7 +191,7 @@
   const fresh = () => ({
     on: true, paused: false, t: PLAY, last: 0, money: 0, combo: 0, bestCombo: 0,
     bowl: [], mix: null, dough: null, oven: null, rack: [null, null, null, null], sel: -1,
-    cust: [null, null, null], spawn: 0.7, empty: 0, peak: 0, mult: 2, clown: 0, crowd: 0, ads: 0,
+    cust: [null, null, null], spawn: 0.7, empty: 0, peak: 0, mult: 2, clown: 0, crowd: 0, ads: 0, vip: 0, lastCall: false, count: 6,
     peaks: [rnd(38, 62), rnd(100, 135)], lulls: [rnd(24, 32), rnd(74, 88), rnd(138, 146)], lull: 0,
     sold: 0, lost: 0, burnt: 0, n: 0,
   });
@@ -239,17 +243,22 @@
       else if (r < 0.3 + late * 0.06) type = 'picky';
       else if (r < 0.4 + late * 0.08 && !G.cust.some((c) => c && c.type === 'group')) type = 'group';
     }
-    let want;
-    if (type === 'picky') { const k = pick(KINDS.slice(0, 3)); want = [k, k]; if (Math.random() < 0.4) want.push(k); }
-    else if (type === 'group') want = Array.from({ length: 4 }, () => pick(KINDS));
-    else want = Array.from({ length: type === 'normal' && Math.random() < 0.25 + late * 0.2 ? 2 : 1 }, () => pick(KINDS));
+    if (G.vip) { G.vip -= 1; type = 'vip'; }
     const used = G.cust.filter(Boolean).map((c) => c.cat);
+    const pool = (type === 'rude' || type === 'group' ? RUDE_CATS : CATS).filter((x) => !used.includes(x));
+    const cat = pick(pool.length ? pool : CATS);
+    const menu = cat === 'tuxedo' ? ['cake'] : type === 'picky' ? KINDS.slice(0, 3) : KINDS; // 턱시도는 딸기케익만 먹어요
+    let want;
+    if (type === 'picky') { const k = pick(menu); want = [k, k]; if (k !== 'cake' && Math.random() < 0.4) want.push(k); }
+    else if (type === 'group') want = Array.from({ length: 4 }, () => pick(menu));
+    else if (type === 'vip') want = [pick(menu), pick(menu)];
+    else want = Array.from({ length: type === 'normal' && Math.random() < 0.25 + late * 0.2 ? 2 : 1 }, () => pick(menu));
     const wait = rnd(...TYPE[type].wait) * (1 - late * 0.12);
-    const c = { type, cat: pick((type === 'rude' ? RUDE_CATS : CATS).filter((x) => !used.includes(x))), want: want.map((k) => ({ k, done: false })), wait, left: wait, i, face: '', gone: false, paid: 0 };
+    const c = { type, cat, want: want.map((k) => ({ k, done: false })), wait, left: wait, i, face: '', gone: false, paid: 0 };
     const el = document.createElement('button');
-    el.className = 'cust in'; el.style.left = SLOT_X[i] + 'px';
+    el.className = 'cust in' + (type === 'vip' ? ' vip' : ''); el.style.left = SLOT_X[i] + 'px';
     el.setAttribute('aria-label', `${TYPE[type].tag || '손님'}: ${want.map((k) => MENU[k].name).join(', ')}`);
-    el.innerHTML = `<span class="body">${img(c.cat + '-wait', 'face')}${type === 'rude' ? img('sunglasses') : ''}</span>
+    el.innerHTML = `<span class="body">${img(c.cat + '-wait', 'face')}${type === 'rude' ? img('sunglasses') : ''}${type === 'vip' ? '<img src="./img/crown.svg" class="crown" alt="">' : ''}</span>
       <span class="bubble${want.length > 2 ? ' many' : ''}">${TYPE[type].tag ? `<span class="tag ${type}">${TYPE[type].tag}</span>` : ''}
       ${type === 'rude' ? '<span class="say" hidden></span>' : ''}<span class="orders">${want.map((k) => img(MENU[k].final, '', `data-k="${k}"`)).join('')}</span><span class="bar" style="display:block"><i></i></span></span>`;
     el.onpointerdown = (e) => { e.preventDefault(); tapCustomer(c); };
@@ -259,6 +268,7 @@
     setTimeout(() => el.classList.remove('in'), 460);
     sfx.bell();
     if (type === 'group') banner('단체 손님 등장!');
+    if (type === 'vip') { banner('단골 VIP 등장! 2배로 내요'); sfx.peak(); }
   }
   // 진상은 기다리는 동안 없는 메뉴를 자꾸 찾아요
   function mutter(c, dt) {
@@ -321,9 +331,11 @@
     if (c.left / c.wait > 0.55) pay += 1;              // 빨리 주면 팁
     if (c.type === 'rude') pay += 5;                   // 진상을 잘 달래면 수고비 5,000원
     if (G.combo % 5 === 0) { pay += 3; banner(`${G.combo}연속 성공! +3,000원`, 1100); }
+    if (G.combo % VIP_EVERY === 0 && G.t > 12) { G.vip += 1; G.spawn = Math.min(G.spawn, 0.6); }
     const all = c.want.every((x) => x.done);
     if (all && c.type === 'group') pay += 8;
     if (all && c.type === 'picky') pay += 3;
+    if (c.type === 'vip') pay *= 2;                    // 단골은 2배로 내요
     if (G.peak > 0) pay *= G.mult;
     addMoney(pay); c.paid += pay; if (!all) { sfx.coin(); float(cx(c), 500, `+${won(pay)}`); }
     if (all) {
@@ -434,12 +446,12 @@
   }
   function draw() {
     const g = G; const o = g.oven;
-    if (g.on && !g.paused) music(g.clown > 0 ? 'dance' : g.peak > 0 ? 'peak' : 'shop');
+    if (g.on && !g.paused) music(g.clown > 0 ? 'dance' : g.t <= LAST_CALL ? 'hurry' : g.peak > 0 ? 'peak' : 'shop');
     $('time').textContent = `${Math.floor(Math.ceil(g.t) / 60)}:${String(Math.ceil(g.t) % 60).padStart(2, '0')}`;
     $('time').parentNode.classList.toggle('hot', g.t <= 20);
     $('money').textContent = won(g.money); $('combo').textContent = g.combo;
     $('comboChip').classList.toggle('hot', g.combo >= 5);
-    $('stage').classList.toggle('peak', g.peak > 0);
+    $('stage').classList.toggle('peak', g.peak > 0); $('hud').classList.toggle('hurry', g.t <= LAST_CALL);
     // 반죽기
     setImg($('mixer').firstElementChild, g.mix ? 'mixer-on' : g.dough ? 'mixer-ready' : 'mixer-empty');
     $('mixer').classList.toggle('run', !!g.mix);
@@ -482,6 +494,8 @@
   function step(dt) {
     const g = G; g.t -= dt; const past = PLAY - g.t;
     if (g.mix && g.clown <= 0) { g.mix.t -= dt; if (g.mix.t <= 0) { g.dough = g.mix.k; g.mix = null; g.bowl = []; if (g.dough === 'fail') { sfx.bad(); toast('레시피가 틀렸어요!'); } else sfx.ding(); drawBowl(); } else drawBowl(); }
+    if (!g.lastCall && g.t <= LAST_CALL) { g.lastCall = true; banner('곧 문 닫아요! 서둘러요!', 1900); sfx.alarm(); }
+    if (g.t <= g.count - 1) { g.count = Math.ceil(g.t); if (g.count > 0) sfx.tick(g.count); } // 5, 4, 3, 2, 1
     const o = g.oven; let burn = false;
     if (o) {
       o.t += dt; const b = MENU[o.k].bake;
@@ -499,7 +513,7 @@
     g.cust.forEach((c) => { if (!c || c.gone) return; c.left -= dt * (burn ? 1.7 : 1) * (jam && c !== jam ? 0.5 : 1); mutter(c, dt); if (c.left <= 0) angryLeave(c, '장사 그딴식으로<br>하지마!', 1); });
     g.empty = g.cust.some(Boolean) ? 0 : g.empty + dt;
     if (g.lull > 0 && g.empty > 8) { g.lull = 0; g.spawn = 0; }
-    if (g.lull <= 0 && g.t > 6 && g.clown <= 0) {
+    if ((g.lull <= 0 || g.vip) && g.t > 6 && g.clown <= 0) {
       g.spawn -= dt;
       if (g.spawn <= 0) {
         const free = [0, 1, 2].filter((i) => !g.cust[i]);
@@ -531,7 +545,7 @@
   function pauseCard(book) {
     if (!G || !G.on || G.paused) return;
     G.paused = true;
-    show(`<h2>${book ? '레시피' : '잠깐 멈췄어요'}</h2>${recipes()}<ul class="tips"><li>재료를 잘못 섞으면 <b>망한 반죽</b>이 돼요. 버리기로 비워요</li><li>빵을 누르고 버리기를 누르면 그 빵만 버려요</li><li>가게가 <b>텅 비었을 때</b> 손님을 모을 수 있어요</li><li><b>광고</b>: 5만 원을 내면 손님이 몰리고 25초 동안 수입 3배</li><li><b>호객</b>: 무료! 거리에서 6초 동안 춤춰요. 오븐은 계속 돌아가요</li><li><b>진상 손님</b>이 오면 진상부터 줘야 해요! 잘 달래면 수고비 5,000원, 놓치면 벌금</li></ul>
+    show(`<h2>${book ? '레시피' : '잠깐 멈췄어요'}</h2>${recipes()}<ul class="tips"><li>재료를 잘못 섞으면 <b>망한 반죽</b>이 돼요. 버리기로 비워요</li><li>빵을 누르고 버리기를 누르면 그 빵만 버려요</li><li>가게가 <b>텅 비었을 때</b> 손님을 모을 수 있어요</li><li><b>광고</b>: 5만 원을 내면 손님이 몰리고 25초 동안 수입 3배</li><li><b>호객</b>: 무료! 거리에서 6초 동안 춤춰요. 오븐은 계속 돌아가요</li><li><b>진상 손님</b>이 오면 진상부터 줘야 해요! 잘 달래면 수고비 5,000원, 놓치면 벌금</li><li><b>10번 연속 성공</b>하면 단골 VIP가 와서 2배로 내요</li><li><b>턱시도 고양이</b>는 딸기케익만 먹어요</li></ul>
       <button class="btn" id="go">계속하기</button>${book ? '' : '<div class="two"><button class="btn sub" id="music2"></button><button class="btn sub" id="mute2"></button></div><button class="btn sub" id="quit">장사 끝내기</button>'}`);
     $('go').onclick = resume;
     if (!book) { $('quit').onclick = closeCard; $('mute2').onclick = toggleMute; $('music2').onclick = toggleMusic; drawMute(); }
@@ -561,7 +575,7 @@
   function goHome() { if (window.MiniHub && window.MiniHub.exit) window.MiniHub.exit(); else startCard(); }
   function clearStage() {
     $('customers').innerHTML = ''; $('fx').innerHTML = ''; ['banner', 'toast', 'ad', 'wind', 'smoke', 'gauge', 'queue'].forEach((i) => { $(i).hidden = true; });
-    $('stage').classList.remove('peak'); street(false);
+    $('stage').classList.remove('peak'); $('hud').classList.remove('hurry'); street(false);
   }
   function start() {
     clearStage(); G = fresh(); $('panel').hidden = true; $('hud').hidden = false; fit();
@@ -613,6 +627,6 @@
   document.addEventListener('contextmenu', (e) => e.preventDefault());
   // 그림 미리 받아 두기 (처음 바뀔 때 깜빡이지 않게)
   [...CATS.flatMap((c) => ['wait', 'happy', 'angry'].map((f) => `${c}-${f}`)), 'sunglasses', ...KINDS.flatMap((k) => [`${MENU[k].art}-raw`, `${MENU[k].art}-burnt`, MENU[k].final]), 'cake-sponge', 'dough', 'dough-choco', 'mixer-on', 'mixer-ready', 'oven-on', 'oven-burn', 'chef-back-work', 'chef-back-panic', 'chef-clown', 'chef-panic', 'street'].forEach((n) => { new Image().src = src(n); });
-  ['coin', 'say-americano'].forEach((n) => { new Image().src = `./img/${n}.svg`; });
+  ['coin', 'crown', 'say-americano'].forEach((n) => { new Image().src = `./img/${n}.svg`; });
   fit(); startCard();
 })();
