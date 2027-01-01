@@ -73,7 +73,7 @@ img{display:block;-webkit-user-drag:none;pointer-events:none}
 #chase{position:fixed;inset:0;z-index:30;overflow:hidden;display:grid;place-items:center;background:#F46F8D;color:#fff;text-align:center;animation:chin .3s cubic-bezier(.3,1.3,.6,1)}
 #chase.top{background:#F2A51E}#chase.pass{background:#2FA47C}
 #chase.thru{animation:chin .25s ease-out,chout .35s ease-in 1.5s forwards;opacity:.96}#chase.pass{animation:chin .25s ease-out,chout .3s ease-in 1.15s forwards}
-#chase .rays{position:absolute;left:50%;top:50%;width:240vmax;height:240vmax;margin:-120vmax;background:repeating-conic-gradient(rgba(255,255,255,.2) 0 11.25deg,transparent 11.25deg 22.5deg);animation:spin 9s linear infinite}
+#chase .rays{position:absolute;left:50%;top:50%;width:156vmax;height:156vmax;margin:-78vmax;background:url(./img/swirl.svg) center/100% 100% no-repeat;opacity:.24;animation:spin 7s linear infinite reverse} /* 막대사탕 소용돌이 */
 #chase .in{position:relative;display:grid;gap:6px;justify-items:center;padding:20px;width:100%;max-width:640px}
 #chase .face svg,#chase .face img{width:92px;height:92px;filter:drop-shadow(0 5px 0 rgba(90,40,30,.35));animation:hop .5s ease-in-out infinite}
 #chase small,#chase strong,#chase b,#chase em{font-weight:400;font-style:normal;line-height:1.1;paint-order:stroke fill;-webkit-text-stroke:9px #74402A;overflow-wrap:anywhere;max-width:100%}

@@ -737,6 +737,6 @@
   document.addEventListener('contextmenu', (e) => e.preventDefault());
   // 그림 미리 받아 두기 (처음 바뀔 때 깜빡이지 않게)
   [...CATS.flatMap((c) => ['wait', 'happy', 'angry'].map((f) => `${c}-${f}`)), 'sunglasses', ...KINDS.flatMap((k) => [`${MENU[k].art}-raw`, `${MENU[k].art}-burnt`, MENU[k].final]), 'cake-sponge', 'dough', 'dough-choco', 'mixer-on', 'mixer-ready', 'oven-on', 'oven-burn', 'chef-back-work', 'chef-back-panic', 'chef-clown', 'chef-panic', 'street'].forEach((n) => { new Image().src = src(n); });
-  ['coin', 'crown', 'dough-fail', 'say-americano'].forEach((n) => { new Image().src = `./img/${n}.svg`; });
+  ['coin', 'crown', 'dough-fail', 'swirl', 'say-americano'].forEach((n) => { new Image().src = `./img/${n}.svg`; });
   fit(); startCard();
 })();
