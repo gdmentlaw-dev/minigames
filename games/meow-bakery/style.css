@@ -140,6 +140,21 @@ img{display:block;-webkit-user-drag:none;pointer-events:none}
 #banner{position:absolute;left:50%;top:400px;transform:translateX(-50%) rotate(-3deg);white-space:nowrap;background:#F46F8D;color:#fff;border:9px solid #fff;box-shadow:0 0 0 7px #8A5238;border-radius:34px;font-size:60px;line-height:1;padding:24px 44px 20px;z-index:8;animation:stamp .35s cubic-bezier(.3,1.7,.6,1);pointer-events:none}
 #toast{position:absolute;left:50%;top:1098px;transform:translateX(-50%);white-space:nowrap;background:rgba(60,32,24,.93);color:#fff;border-radius:26px;font-size:34px;line-height:1.1;padding:17px 30px 14px;z-index:9;pointer-events:none}
 #stage.peak::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 14px #FFD84D,inset 0 0 90px #FFB02E;animation:flash .6s steps(2) infinite;pointer-events:none}
+/* 넓은 화면 양옆 */
+.wing{position:absolute;left:0;top:0;width:1125px;height:1600px;transform-origin:0 0;pointer-events:none}
+.wing img{width:1125px;height:1600px}
+.wing::after{content:"";position:absolute;inset:0;background:rgba(120,70,50,.2)}
+.wing.out{background:linear-gradient(#9FD9F7,#EAF8FF 1082px,#8A5238 1082px 1090px,#F3E3CF 1090px 1386px,#8A5238 1386px 1393px,#D9C7B4 1393px 1420px,#8A5238 1420px 1428px,#8E8795 1428px)}.wing.out img{visibility:hidden}.wing.out::after{background:rgba(120,70,50,.08)}
+#wingL::after{box-shadow:inset -26px 0 30px -14px rgba(90,45,30,.5)}#wingR::after{box-shadow:inset 26px 0 30px -14px rgba(90,45,30,.5)}
+:root[data-theme="dark"] .wing{filter:brightness(.72) saturate(.9)}
+.note2{word-break:keep-all;position:absolute;top:50%;transform:translateY(-50%);max-height:calc(100% - 24px);overflow:hidden;background:var(--card);border:4px solid var(--line);border-radius:24px;padding:14px 14px 12px;z-index:3;pointer-events:none}
+.note2 h3{font-weight:400;font-size:23px;line-height:1;text-align:center;margin:2px 0 4px}
+.note2 p{margin:0;font-size:14px;line-height:1.35;text-align:center;color:var(--sub)}
+.note2 .rec div{font-size:16px;padding:4px 8px 4px 4px}.note2 .rec img{width:27px;height:27px}.note2 .rec img.main{width:42px;height:42px}
+.note2 .who div{background:none;border-bottom:2px dashed color-mix(in srgb,var(--sub) 35%,transparent);border-radius:0}.note2 .who div:last-child{border:0}
+.note2 .who b{white-space:normal;line-height:1.2}.note2 .who em{color:var(--sub);font-size:14px;line-height:1.3}
+.note2 .who i{position:relative;width:42px;height:42px;flex:none}.note2 .who i img{position:absolute;inset:0}.note2 .who i .cr{width:20px;height:auto;left:11px;top:-5px}
+@media (max-width:1100px),(max-height:640px){.note2 .rec div{font-size:14px}.note2 .rec img{width:22px;height:22px}.note2 .rec img.main{width:34px;height:34px}.note2 .who i{width:34px;height:34px}.note2 .who em,.note2 p{font-size:12px}}
 /* 위쪽 정보 */
 #hud{position:absolute;transform-origin:0 0;display:flex;gap:6px;align-items:center;justify-content:space-between;z-index:10}
 .chip{background:var(--card);border:3px solid var(--line);border-radius:16px;padding:5px 4px 3px;text-align:center;line-height:1.1;flex:1 1 0;min-width:0;white-space:nowrap}
@@ -164,7 +179,7 @@ img{display:block;-webkit-user-drag:none;pointer-events:none}
 .rec b{font-weight:400;flex:1;padding-left:4px;white-space:nowrap}.rec b{line-height:1.15}.rec em{display:block;font-style:normal;font-size:.86em;color:var(--pink2)}.rec{grid-template-columns:minmax(0,1fr)}
 :root[data-theme="dark"] .rec em{color:#FFB0C2}
 .rec s{white-space:nowrap;text-decoration:none;color:var(--sub);padding:0 1px}
-.tips{text-align:left;margin:10px 0 14px;padding:0;list-style:none;font-size:16px;line-height:1.4}
+.tips{word-break:keep-all;text-align:left;margin:10px 0 14px;padding:0;list-style:none;font-size:16px;line-height:1.4}
 .tips li{padding:4px 0 4px 20px;position:relative}.tips li::before{content:"";position:absolute;left:3px;top:11px;width:9px;height:9px;border-radius:50%;background:var(--pink)}
 .x{position:absolute;right:12px;top:12px;width:44px;height:44px;display:grid;place-items:center}.x svg{width:26px;height:26px;fill:none;stroke:var(--sub);stroke-width:3;stroke-linecap:round}
 .btn{display:block;width:100%;min-height:56px;border-radius:20px;background:var(--pink2);color:#fff;border:4px solid var(--line);font-size:25px;line-height:1;padding-top:3px;margin-top:9px}

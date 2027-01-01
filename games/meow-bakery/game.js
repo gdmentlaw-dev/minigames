@@ -214,6 +214,27 @@
   const toggleMute = () => { muted = !muted; try { localStorage.setItem(ID + '_mute', muted ? '1' : '0'); } catch (e) { /* 무시 */ } drawMute(); };
 
   // ---------- 화면 맞추기 ----------
+  // 노트북·패드처럼 넓은 화면: 양옆에 가게를 이어 그리고, 자리가 되면 레시피판을 띄워요
+  function wide(left, top, s) {
+    ['L', 'R'].forEach((side) => {
+      let w = $('wing' + side); let n = $('note' + side);
+      if (!w) {
+        w = document.createElement('div'); w.id = 'wing' + side; w.className = 'wing'; n = document.createElement('aside'); n.id = 'note' + side; n.className = 'note2';
+        n.innerHTML = side === 'L' ? `<h3>레시피</h3>${recipes()}<p>재료 담기 → 섞기 → 오븐 → 초록 칸에서 꺼내기</p>` : `<h3>손님 안내</h3>${guide()}`;
+        document.body.insertBefore(w, $('stage')); document.body.insertBefore(n, $('hud'));
+      }
+      w.hidden = left < 6; if (!w.hidden && !w.firstChild) w.innerHTML = img(side === 'L' ? 'wing-left' : 'wing-right');
+      w.style.transform = `translate(${left + (side === 'L' ? -1125 : 900) * s}px,${top}px) scale(${s})`;
+      n.hidden = left < 236; n.style[side === 'L' ? 'left' : 'right'] = `${(left - Math.min(310, left - 36)) / 2}px`; n.style.width = `${Math.min(310, left - 36)}px`;
+    });
+  }
+  const guide = () => `<div class="rec who">${[
+    ['턱시도', '딸기케익만 먹어요', img('tuxedo-wait', 'main')],
+    ['진상', '제일 먼저 줘야 해요. 잘 달래면 수고비 5,000원', `<i>${img('gray-angry', 'main')}${img('sunglasses', 'main')}</i>`],
+    ['단골 VIP', '10번 연속 성공하면 와요. 2배로 내요', `<i>${img('white-happy', 'main')}<img src="./img/crown.svg" class="cr" alt=""></i>`],
+    ['광고', '5만원! 큰손들이 몰려와요', img('chef', 'main')],
+    ['호객', '무료! 평범한 손님들이 와요', img('chef-clown', 'main')],
+  ].map(([t, d, im]) => `<div>${im}<b>${t}<em>${d}</em></b></div>`).join('')}</div>`;
   function fit() {
     const w = innerWidth; const h = innerHeight;
     const s = Math.min(w / 900, h / 1600);
@@ -221,6 +242,7 @@
     const left = (w - sw) / 2; const top = h - sh;
     $('stage').style.transform = `translate(${left}px,${top}px) scale(${s})`;
     Object.assign($('sky').style, { transform: `translate(${left}px,0) scale(${s})`, width: '900px', height: `${top / s + 2}px` });
+    wide(left, top, s);
     const inset = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sat')) || 0;
     const gap = top + 118 * s; // 차양 아래쪽 끝
     const k = Math.min(1.3, sw / 390); // 정보창 크기 (좁은 창에서도 글씨가 안 깨지게)
@@ -479,7 +501,7 @@
   }
   // 가게 밖 거리에서 춤추기
   function street(open) {
-    const el = $('street'); el.hidden = !open; $('sky').classList.toggle('out', open);
+    const el = $('street'); el.hidden = !open; $('sky').classList.toggle('out', open); ['wingL', 'wingR'].forEach((i) => { if ($(i)) $(i).classList.toggle('out', open); });
     if (!open) { el.innerHTML = ''; return; }
     const cats = [...CATS].sort(() => Math.random() - 0.5);
     el.innerHTML = `<img class="layer" src="${src('street')}" alt="">
