@@ -1,11 +1,11 @@
 {
   "id": "meow-bakery",
-  "title": "Meow Bakery",
+  "title": "고양이 빵집",
   "author": "이현주",
-  "description": "구름 위 3D 빵집에서 재료를 모으고, 굽고, 고양이 손님에게 팔아 누적 매출을 올리세요",
-  "controls": "마우스·터치 / 방향키(재료 모으기)",
+  "description": "3분 동안 반죽하고 굽고 팔아서 돈을 버는 고양이 빵집 타이쿤",
+  "controls": "터치 / 마우스",
   "scoreOrder": "desc",
-  "scoreUnit": "츄르",
+  "scoreUnit": "천원",
   "scoreLimit": 100000000,
   "thumbnail": "thumbnail.svg"
 }

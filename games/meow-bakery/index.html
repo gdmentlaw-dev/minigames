@@ -3,115 +3,52 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
-  <title>Meow Bakery 3D</title>
-  <meta name="description" content="구름 위 빵집에서 재료를 모으고, 굽고, 고양이 손님에게 파는 3D 게임">
+  <title>고양이 빵집</title>
+  <meta name="description" content="3분 동안 반죽하고 굽고 팔아서 돈을 버는 고양이 빵집 타이쿤">
   <script src="../../shared/minihub-theme.js"></script>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E%E2%98%81%EF%B8%8F%3C/text%3E%3C/svg%3E">
+  <link rel="icon" href="./thumbnail.svg">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
   <link rel="stylesheet" href="./style.css">
-  <script type="importmap">
-    { "imports": { "three": "./vendor/three.module.js" } }
-  </script>
 </head>
 <body>
-  <div id="app">
-    <canvas id="scene" aria-label="3D 게임 화면"></canvas>
-
-    <!-- 매장 화면 -->
-    <div id="storeUI" hidden>
-      <div id="topbar">
-        <div class="left">
-          <div class="wallet-row">
-            <div id="wallet" class="pill">츄르 <b id="walletNum">0</b></div>
-            <button id="helpBtn" class="pill-btn help" type="button">튜토리얼</button>
-          </div>
-          <div class="open-row">
-            <button id="openBtn" class="pill-btn" type="button">영업 시작</button>
-            <button id="closeBtn" class="pill-btn" type="button" disabled>영업 종료</button>
-          </div>
-        </div>
-        <div class="round-btns">
-          <button id="gatherBtn" class="round" type="button">재료<br>모으기</button>
-          <button id="shopBtn" class="round" type="button">재료<br>사기</button>
-          <button id="salesBtn" class="round" type="button">오늘<br>매출</button>
-        </div>
-      </div>
-
-      <div id="custLayer"></div>
-
-      <div id="bottom">
-        <div id="tip"></div>
-        <div id="bowl">
-          <div id="bowlIcons"></div>
-          <button id="bakeBtn" class="bake" type="button" hidden></button>
-          <button id="clearBtn" class="mini" type="button">비우기</button>
-          <div id="bowlMsg"></div>
-        </div>
-        <div id="goods"></div>
-        <div id="shelf"></div>
-      </div>
-    </div>
-
-    <!-- 재료 모으기 화면 -->
-    <div id="hud" hidden>
-      <div id="timer" aria-live="off">30</div>
-      <div id="chips"></div>
-    </div>
-    <div id="countdown" hidden></div>
-
-    <section id="gatherResult" class="card-wrap" hidden>
-      <div class="card">
-        <p class="eyebrow">재료 모으기 끝!</p>
-        <h2>모은 재료 <span id="gTotal">0</span>개</h2>
-        <ul id="gList" class="grid-list"></ul>
-        <p id="gPoop" class="how"></p>
-        <p class="how">모은 재료는 매장 선반에 들어갔어요.</p>
-        <div class="btn-row">
-          <button id="gAgainBtn" class="btn ghost" type="button">한 번 더</button>
-          <button id="gBackBtn" class="btn" type="button">매장으로</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- 시작 카드 -->
-    <div id="loading" role="status">고양이들이 빵 굽는 중…</div>
-    <section id="start" class="card-wrap" hidden>
-      <canvas id="skyfx" aria-hidden="true"></canvas>
-      <div class="card">
-        <p class="eyebrow">구름 위 빵집</p>
-        <h1>Meow Bakery <span>3D</span></h1>
-        <ol class="steps">
-          <li><b>재료 모으기</b>로 하늘에서 떨어지는 재료를 받아요</li>
-          <li><b>영업 시작</b>을 누르면 고양이 손님이 줄을 서요</li>
-          <li>말풍선을 누르면 파티시에가 <b>오븐에 구워요</b></li>
-          <li>빵을 팔아 번 <b>츄르값</b>으로 모자란 재료를 <b>구매</b>할 수 있어요</li>
-          <li>구운 메뉴를 손님에게 건네면 <b>츄르값</b>을 벌어요</li>
-        </ol>
-        <p class="how">오래 기다린 손님은 화가 나서 떠나고, 메뉴 가격만큼 매출이 깎여요.</p>
-        <button id="startBtn" class="btn" type="button">시작하기</button>
-      </div>
-    </section>
-
-    <!-- 사기 / 매출 / 영업 결과 -->
-    <section id="panel" class="card-wrap" hidden>
-      <div class="card wide">
-        <div id="panelBody"></div>
-        <button id="panelClose" class="btn" type="button">닫기</button>
-      </div>
-    </section>
-
-    <section id="nogl" class="card-wrap" hidden>
-      <div class="card">
-        <h2>3D를 표시할 수 없어요</h2>
-        <p class="desc">이 기기나 브라우저에서는 3D(WebGL)를 쓸 수 없는 것 같아요.<br>다른 브라우저(Chrome, Safari 최신 버전)로 열어 보세요.</p>
-      </div>
-    </section>
-
+  <div id="sky"></div>
+  <div id="stage">
+    <img class="layer" src="./img/bg-hall.webp" alt="">
+    <div id="ad" hidden><img src="./img/billboard.webp" alt="고양이 빵집 전광판"></div>
+    <img id="wind" src="./img/wind.webp" alt="" hidden>
+    <div id="customers"></div>
+    <img class="layer pass" src="./img/counter.webp" alt="">
+    <div id="rack" aria-label="완성된 빵"></div>
+    <button id="mixer" aria-label="반죽기"><img src="./img/mixer-empty.webp" alt=""><span class="pill" hidden></span></button>
+    <div id="bowl"></div>
+    <button id="oven" aria-label="오븐"><img src="./img/oven-off.webp" alt=""><span class="pill" hidden></span></button>
+    <img id="smoke" src="./img/smoke-black.webp" alt="" hidden>
+    <div id="gauge" hidden><i class="ok"></i><i class="bad"></i><b></b></div>
+    <button id="trash" class="door"><svg viewBox="0 0 60 60" aria-hidden="true"><path d="M14 20h32l-3 32q-1 4-5 4H22q-4 0-5-4z" fill="#FFF9EE"/><path d="M10 20h40M23 20q0-9 7-9t7 9M25 29v18M35 29v18" fill="none"/></svg>버리기</button>
+    <button id="book" class="door"><svg viewBox="0 0 60 60" aria-hidden="true"><path d="M30 16q-9-7-22-5v34q13-2 22 5 9-7 22-5V11q-13-2-22 5z" fill="#FFF9EE"/><path d="M30 16v34M15 21l8 1M15 30l8 1M37 22l8-1M37 31l8-1" fill="none"/></svg>레시피</button>
+    <button id="adBtn" class="door"><svg viewBox="0 0 60 60" aria-hidden="true"><rect x="7" y="10" width="46" height="28" rx="6" fill="#FF9FB3"/><path d="M18 38v14M42 38v14" fill="none"/><path d="M30 15l3 6 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1z" fill="#FFE066" stroke-width="2"/></svg><span>광고</span></button>
+    <button id="clownBtn" class="door"><svg viewBox="0 0 60 60" aria-hidden="true"><path d="M14 44L30 10l16 34q-16 7-32 0z" fill="#7CC4F0"/><circle cx="30" cy="10" r="6" fill="#FF7B8C"/><circle cx="26" cy="30" r="3" fill="#FFE066" stroke="none"/><circle cx="34" cy="38" r="3" fill="#FFF" stroke="none"/></svg><span>호객</span></button>
+    <img id="chef" class="pass" src="./img/chef-back.webp" alt="">
+    <img class="layer pass" src="./img/ingredient-shelf.webp" alt="">
+    <div id="shelf"></div>
+    <div id="queue" hidden></div>
+    <div id="street" hidden></div>
+    <div id="fx"></div>
+    <div id="banner" hidden></div>
     <div id="toast" role="status" hidden></div>
-    <div id="wipe" hidden></div>
   </div>
 
+  <header id="hud" hidden>
+    <div class="chip"><small>남은 시간</small><b id="time">3:00</b></div>
+    <div class="chip money"><small>번 돈</small><b id="money">0</b></div>
+    <div class="chip" id="comboChip"><small>연속 성공</small><b id="combo">0</b></div>
+    <button id="pause" class="ico" aria-label="잠깐 멈추기"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+    <button id="close" class="ico end">종료</button>
+  </header>
+
+  <section id="panel" class="wrap"><div class="card" id="card"></div></section>
+
   <script src="../../shared/minihub-sdk.js"></script>
-  <script src="./vendor/gsap.min.js"></script>
-  <script type="module" src="./src/main.js"></script>
+  <script src="./game.js"></script>
 </body>
 </html>

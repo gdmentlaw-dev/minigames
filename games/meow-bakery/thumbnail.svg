@@ -1,36 +1,85 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-  <defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bfe3ff"/><stop offset="1" stop-color="#ffe3ee"/></linearGradient></defs>
-  <rect width="256" height="256" fill="url(#bg)"/>
-  <g fill="#ffffff" opacity="0.9"><ellipse cx="50" cy="214" rx="56" ry="26"/><ellipse cx="96" cy="226" rx="52" ry="26"/><ellipse cx="206" cy="220" rx="58" ry="28"/><ellipse cx="22" cy="60" rx="30" ry="14"/><ellipse cx="236" cy="52" rx="32" ry="14"/></g>
-  <!-- 몸과 앞치마 -->
-  <ellipse cx="128" cy="250" rx="72" ry="44" fill="#f6a94f"/>
-  <path d="M84 256 C86 214 104 200 128 200 C152 200 170 214 172 256 Z" fill="#fffaf0"/>
-  <path d="M128 244 C112 232 114 220 124 222 C127 223 128 226 128 226 C128 226 129 223 132 222 C142 220 144 232 128 244 Z" fill="#ff7fa6"/>
-  <!-- 귀 -->
-  <path d="M52 116 C46 84 56 62 70 56 C86 62 98 76 102 96 Z" fill="#f6a94f"/>
-  <path d="M204 116 C210 84 200 62 186 56 C170 62 158 76 154 96 Z" fill="#f6a94f"/>
-  <path d="M62 104 C60 86 64 74 70 70 C78 74 86 82 88 94 Z" fill="#ffb3c4"/>
-  <path d="M194 104 C196 86 192 74 186 70 C178 74 170 82 168 94 Z" fill="#ffb3c4"/>
-  <!-- 얼굴 -->
-  <ellipse cx="128" cy="142" rx="78" ry="64" fill="#f6a94f"/>
-  <!-- 치즈 무늬 -->
-  <g stroke="#d9822b" stroke-width="7" stroke-linecap="round" fill="none"><path d="M112 98 L114 112"/><path d="M128 94 L128 110"/><path d="M144 98 L142 112"/></g>
-  <ellipse cx="128" cy="160" rx="38" ry="28" fill="#ffe6bf"/>
-  <!-- 눈: 웃는 눈 -->
-  <g stroke="#5b3a29" stroke-width="7" stroke-linecap="round" fill="none"><path d="M82 138 Q92 126 102 138"/><path d="M154 138 Q164 126 174 138"/></g>
-  <!-- 볼터치 -->
-  <ellipse cx="78" cy="158" rx="13" ry="8" fill="#ff9fb5" opacity="0.8"/><ellipse cx="178" cy="158" rx="13" ry="8" fill="#ff9fb5" opacity="0.8"/>
-  <!-- 코와 입 -->
-  <path d="M121 150 Q128 146 135 150 Q132 158 128 159 Q124 158 121 150 Z" fill="#ff6f8f"/>
-  <path d="M128 159 L128 164" stroke="#5b3a29" stroke-width="4" stroke-linecap="round"/>
-  <path d="M112 166 Q120 178 128 166 Q136 178 144 166" stroke="#5b3a29" stroke-width="5" stroke-linecap="round" fill="none"/>
-  <!-- 수염 -->
-  <g stroke="#a9632a" stroke-width="3" stroke-linecap="round"><path d="M70 150 L46 144"/><path d="M70 160 L44 164"/><path d="M186 150 L210 144"/><path d="M186 160 L212 164"/></g>
-  <!-- 요리사 모자 -->
-  <g fill="#ffffff" stroke="#e8dccb" stroke-width="3">
-    <circle cx="94" cy="58" r="24"/><circle cx="162" cy="58" r="24"/><circle cx="128" cy="42" r="29"/>
-    <rect x="86" y="62" width="84" height="34" rx="9"/>
-  </g>
-  <rect x="86" y="82" width="84" height="12" rx="6" fill="#ffb3c4"/>
-  <circle cx="128" cy="42" r="26" fill="#ffffff"/><circle cx="96" cy="58" r="21" fill="#ffffff"/><circle cx="160" cy="58" r="21" fill="#ffffff"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><rect width="1024" height="1024" fill="#FFF1D6"/><path d="M0 0h128v120a64 40 0 0 1-128 0z" fill="#FF9FB3"/><path d="M128 0h128v120a64 40 0 0 1-128 0z" fill="#FFF8F0"/><path d="M256 0h128v120a64 40 0 0 1-128 0z" fill="#FF9FB3"/><path d="M384 0h128v120a64 40 0 0 1-128 0z" fill="#FFF8F0"/><path d="M512 0h128v120a64 40 0 0 1-128 0z" fill="#FF9FB3"/><path d="M640 0h128v120a64 40 0 0 1-128 0z" fill="#FFF8F0"/><path d="M768 0h128v120a64 40 0 0 1-128 0z" fill="#FF9FB3"/><path d="M896 0h128v120a64 40 0 0 1-128 0z" fill="#FFF8F0"/><svg x="82" y="150" width="860" height="860" viewBox="0 0 1024 1024"><defs>
+<radialGradient id="fur" cx=".42" cy=".3" r=".8"><stop offset="0" stop-color="#FFDC96"/><stop offset=".55" stop-color="#FFC36A"/><stop offset="1" stop-color="#F7A548"/></radialGradient>
+<linearGradient id="furB" gradientUnits="userSpaceOnUse" x1="0" y1="600" x2="0" y2="950"><stop offset="0" stop-color="#FFC772"/><stop offset="1" stop-color="#F5A24A"/></linearGradient>
+<radialGradient id="cream" cx=".5" cy=".3" r=".8"><stop offset="0" stop-color="#FFFDF6"/><stop offset="1" stop-color="#FFEBCB"/></radialGradient>
+<linearGradient id="hat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".65" stop-color="#FFF9F0"/><stop offset="1" stop-color="#F3DFD0"/></linearGradient>
+<linearGradient id="apron" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#FBEBDF"/></linearGradient>
+<linearGradient id="ear" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF9FA0"/><stop offset="1" stop-color="#FFC9BC"/></linearGradient>
+<linearGradient id="iris" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3A1B12"/><stop offset=".5" stop-color="#6B3519"/><stop offset="1" stop-color="#D98A3A"/></linearGradient>
+<radialGradient id="blush"><stop offset="0" stop-color="#FF8585" stop-opacity=".75"/><stop offset=".6" stop-color="#FF8F8F" stop-opacity=".4"/><stop offset="1" stop-color="#FF9A9A" stop-opacity="0"/></radialGradient>
+<linearGradient id="wood" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FF9DAE"/><stop offset=".45" stop-color="#FF7F97"/><stop offset="1" stop-color="#E5607C"/></linearGradient>
+<filter id="b8" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="9"/></filter>
+<filter id="b3"><feGaussianBlur stdDeviation="3"/></filter>
+<path id="headP" d="M512 262 C640 258 728 312 756 404 C800 436 810 528 764 576 C716 634 620 648 512 648 C404 648 308 634 260 576 C214 528 224 436 268 404 C296 312 384 258 512 262Z"/>
+<path id="bodyP" d="M380 590 C290 650 246 760 264 850 C280 930 380 954 512 954 C644 954 744 930 760 850 C778 760 734 650 644 590Z"/>
+<path id="hatP" d="M372 292 C368 262 364 236 352 214 C286 206 262 140 304 98 C334 68 378 70 402 88 C424 34 498 14 548 42 C572 54 586 70 594 88 C634 60 700 76 716 124 C732 172 700 212 656 218 C650 240 648 264 650 292 C560 268 462 268 372 292Z"/>
+<clipPath id="cHead"><use href="#headP"/></clipPath><clipPath id="cBody"><use href="#bodyP"/></clipPath><clipPath id="cHat"><use href="#hatP"/></clipPath>
+<path id="apP" d="M396 640 C392 690 370 722 318 752 C298 812 304 872 324 904 C390 932 634 932 700 904 C720 872 726 812 706 752 C654 722 632 690 628 640 C560 662 464 662 396 640Z"/>
+<path id="tailP" d="M318 872 C222 900 138 846 148 756 C154 704 208 684 234 716 C258 746 230 774 224 796 C222 822 272 824 322 796Z"/><clipPath id="cTail"><use href="#tailP"/></clipPath><path id="armL" d="M340 646 C270 680 236 748 268 792 C294 826 356 820 386 788 C404 764 392 738 368 736 C352 734 346 744 338 748 C338 728 358 706 376 690Z"/><clipPath id="cL"><use href="#armL"/></clipPath><path id="armR" d="M660 656 C696 690 718 690 744 654 C738 610 760 574 800 574 C842 574 860 612 842 646 C816 716 756 776 694 766 C666 758 652 734 648 706Z"/><clipPath id="cR"><use href="#armR"/></clipPath><clipPath id="cAp"><use href="#apP"/></clipPath>
+</defs>
+<g stroke="#74402A" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+<!-- 꼬리 --><use href="#tailP" fill="url(#furB)"/><g clip-path="url(#cTail)" stroke="none"><path d="M130 742 C160 726 210 734 240 772 L270 690 L140 670Z" fill="#EE9440"/><path d="M180 860 L226 800 M240 890 L256 812" stroke="#EE9440" stroke-width="22"/></g><use href="#tailP" fill="none"/>
+<!-- 몸 -->
+<use href="#bodyP" fill="url(#furB)"/>
+<g clip-path="url(#cBody)" stroke="none"><path d="M780 846 q-46 0 -60 14 q30 14 60 8Z" fill="#EE9440"/>
+<ellipse cx="512" cy="640" rx="130" ry="34" fill="#B5591F" opacity=".38" filter="url(#b8)"/></g>
+<use href="#bodyP" fill="none"/>
+<!-- 앞치마 -->
+<use href="#apP" fill="url(#apron)"/>
+<g clip-path="url(#cAp)" stroke="none"><ellipse cx="512" cy="642" rx="170" ry="34" fill="#C58C78" opacity=".4" filter="url(#b8)"/>
+<path d="M296 862 C400 902 624 902 728 862 L728 940 L296 940Z" fill="#FFB6C1"/>
+<path d="M668 740 C690 800 690 860 676 910 L720 910 L710 740Z" fill="#DDB3A4" opacity=".45" filter="url(#b8)"/></g>
+<use href="#apP" fill="none"/>
+
+<!-- 주머니 -->
+<path d="M432 766 H592 V806 C592 850 560 868 512 868 C464 868 432 850 432 806Z" fill="#FFF5EE" stroke-width="8"/>
+<path d="M432 766 H592 V786 H432Z" fill="#FFB6C1" stroke-width="8"/>
+<g stroke="none" fill="#FF8FA3"><ellipse cx="512" cy="834" rx="17" ry="14"/><ellipse cx="490" cy="816" rx="7" ry="9"/><ellipse cx="505" cy="807" rx="7" ry="9"/><ellipse cx="520" cy="807" rx="7" ry="9"/><ellipse cx="535" cy="816" rx="7" ry="9"/></g>
+<!-- 발 -->
+<g fill="url(#cream)"><path d="M352 944 C346 896 386 878 426 882 C470 886 490 914 482 948 C474 974 360 974 352 944Z"/><path d="M672 944 C678 896 638 878 598 882 C554 886 534 914 542 948 C550 974 664 974 672 944Z"/></g>
+<path d="M400 962 v-22 M434 964 v-22 M590 964 v-22 M624 962 v-22" stroke-width="7" fill="none"/>
+<!-- 왼팔 --><g id="armJoin"><path d="M330 620 C280 656 216 712 228 766 C240 816 312 824 354 802 C388 782 390 744 362 737 C344 733 328 742 320 754 C320 736 328 720 340 708 L356 636Z" fill="url(#furB)" stroke="none"/><clipPath id="j1"><path d="M330 620 C280 656 216 712 228 766 C240 816 312 824 354 802 C388 782 390 744 362 737 C344 733 328 742 320 754 C320 736 328 720 340 708 L356 636Z"/></clipPath><g clip-path="url(#j1)"><path d="M296 840 C292 790 306 752 340 722 L420 720 V840Z" fill="url(#cream)" stroke="none"/><path d="M216 716 L268 736 M212 766 L262 768" stroke="#EE9440" stroke-width="18"/></g><path d="M330 620 C280 656 216 712 228 766 C240 816 312 824 354 802 C388 782 390 744 362 737 C344 733 328 742 320 754 C320 736 328 720 340 708" fill="none"/></g>
+<!-- 거품기 -->
+<g transform="translate(806 590) rotate(20)">
+<g fill="none" stroke="#74402A" stroke-width="15"><path d="M0 -84 C-88 -140 -84 -276 0 -284 C84 -276 88 -140 0 -84Z"/><path d="M0 -84 C-42 -150 -40 -270 0 -284 C40 -270 42 -150 0 -84Z"/><path d="M0 -84 V-284"/></g>
+<g fill="none" stroke="#DCE6EE" stroke-width="6"><path d="M0 -84 C-88 -140 -84 -276 0 -284 C84 -276 88 -140 0 -84Z"/><path d="M0 -84 C-42 -150 -40 -270 0 -284 C40 -270 42 -150 0 -84Z"/><path d="M0 -84 V-284"/></g>
+<path d="M-62 -232 C-76 -262 -50 -292 -28 -286 C-20 -318 26 -318 32 -288 C60 -292 76 -258 58 -234 C66 -206 34 -190 18 -204 C4 -186 -24 -188 -30 -206 C-52 -196 -70 -212 -62 -232Z" fill="#FFF8E8" stroke-width="9"/>
+<path d="M-40 -252 C-36 -270 -22 -272 -14 -266 M10 -286 C20 -288 24 -280 24 -274" fill="none" stroke="#F1D9B4" stroke-width="7"/>
+<rect x="-17" y="-96" width="34" height="26" rx="8" fill="#C9D6E0" stroke-width="9"/>
+<rect x="-18" y="-74" width="36" height="150" rx="18" fill="url(#wood)" stroke-width="10"/>
+<path d="M-7 -56 V-20" stroke="#FFD3DB" stroke-width="7"/></g>
+<!-- 오른팔 --><path d="M712 606 C714 652 730 670 747 654 C737 612 760 574 800 574 C842 574 860 612 844 650 C828 714 806 772 761 806 L742 812 C740 742 712 690 676 622Z" fill="url(#furB)" stroke="none"/><clipPath id="j2"><path d="M712 606 C714 652 730 670 747 654 C737 612 760 574 800 574 C842 574 860 612 844 650 C828 714 806 772 761 806 L742 812 C740 742 712 690 676 622Z"/></clipPath><g clip-path="url(#j2)"><path d="M736 640 C738 604 762 560 800 560 C860 560 870 620 850 656 L826 684 C790 690 756 674 736 640Z" fill="url(#cream)" stroke="none"/><path d="M800 790 L766 742 M832 738 L788 706" stroke="#EE9440" stroke-width="18"/></g><path d="M712 606 C714 652 730 670 747 654 C737 612 760 574 800 574 C842 574 860 612 844 650 C828 714 806 772 761 806" fill="none"/><path d="M776 606 C790 602 800 606 806 614 M772 632 C788 628 800 632 806 640" fill="none" stroke-width="7"/>
+<!-- 귀 -->
+<path d="M276 388 C256 300 262 232 290 212 C326 206 392 256 420 306Z" fill="url(#fur)"/><path d="M748 388 C768 300 762 232 734 212 C698 206 632 256 604 306Z" fill="url(#fur)"/>
+<g stroke="none"><path d="M300 350 C288 296 290 260 302 248 C326 252 362 284 380 312Z" fill="url(#ear)"/><path d="M724 350 C736 296 734 260 722 248 C698 252 662 284 644 312Z" fill="url(#ear)"/></g>
+<!-- 머리 -->
+<use href="#headP" fill="url(#fur)"/>
+<g clip-path="url(#cHead)" stroke="none">
+<path d="M512 400 C530 440 560 462 610 474 C690 494 700 590 640 650 H384 C324 590 334 494 414 474 C464 462 494 440 512 400Z" fill="url(#cream)"/>
+<ellipse cx="512" cy="652" rx="240" ry="36" fill="#D9803A" opacity=".4" filter="url(#b8)"/>
+<ellipse cx="512" cy="282" rx="170" ry="28" fill="#A8501E" opacity=".4" filter="url(#b8)"/>
+<g fill="#EE9440"><path d="M496 280 h32 l-6 84 q-10 16 -20 0Z"/><path d="M436 284 l32 -4 l4 62 q-10 14 -18 0Z"/><path d="M588 284 l-32 -4 l-4 62 q10 14 18 0Z"/>
+<path d="M220 440 q76 -2 98 16 q-46 18 -98 10Z M210 486 q70 0 90 14 q-40 18 -90 12Z M804 440 q-76 -2 -98 16 q46 18 98 10Z M814 486 q-70 0 -90 14 q40 18 90 12Z"/></g></g>
+<use href="#headP" fill="none"/>
+<!-- 얼굴 -->
+<g stroke="none"><ellipse cx="352" cy="540" rx="56" ry="38" fill="url(#blush)"/><ellipse cx="672" cy="540" rx="56" ry="38" fill="url(#blush)"/>
+<g id="eye"><ellipse cx="408" cy="466" rx="45" ry="54" fill="#4A2416"/><ellipse cx="408" cy="470" rx="38" ry="47" fill="url(#iris)"/><ellipse cx="408" cy="462" rx="23" ry="31" fill="#2A110B"/><ellipse cx="408" cy="500" rx="22" ry="11" fill="#FFC36B" opacity=".75" filter="url(#b3)"/><circle cx="392" cy="443" r="16" fill="#fff"/><circle cx="427" cy="490" r="8" fill="#fff"/><circle cx="424" cy="446" r="5" fill="#fff" opacity=".85"/></g>
+<use href="#eye" x="208"/></g>
+<path d="M370 384 q20 -14 42 -8 M654 384 q-20 -14 -42 -8" fill="none" stroke="#C9752F" stroke-width="9"/>
+<path d="M496 514 C502 507 522 507 528 514 C532 522 520 532 512 533 C504 532 492 522 496 514Z" fill="#FF8890" stroke-width="6"/>
+<path d="M484 556 C496 558 506 554 512 546 C518 554 528 558 540 556 C540 600 484 600 484 556Z" fill="#B8444C" stroke-width="7"/><path d="M495 576 C502 566 522 566 529 576 C522 588 502 588 495 576Z" fill="#FF98A0" stroke="none"/>
+<path d="M512 533 V546 C504 562 472 562 462 542 M512 546 C520 562 552 562 562 542" fill="none" stroke-width="8"/>
+<path d="M300 542 L226 530 M302 568 L232 578 M724 542 L798 530 M722 568 L792 578" stroke-width="6" stroke="#A8683F"/>
+<!-- 모자 -->
+<use href="#hatP" fill="url(#hat)"/>
+<g clip-path="url(#cHat)"><path d="M720 110 C700 220 620 230 560 222 C600 250 650 260 680 300 L740 200Z" fill="#E9CDBE" opacity=".5" stroke="none" filter="url(#b8)"/>
+<path d="M430 222 C424 190 414 168 400 150 M512 214 V150 M592 220 C598 190 608 168 622 150" fill="none" stroke="#E2C6B6" stroke-width="9"/></g>
+<use href="#hatP" fill="none"/>
+<path d="M350 222 C450 194 574 194 674 222 C668 248 666 272 668 300 C566 270 458 270 356 300 C358 272 356 248 350 222Z" fill="#FFB6C1"/>
+<path d="M374 240 C458 218 566 218 650 240" fill="none" stroke="#FFD9DF" stroke-width="8"/>
+<path d="M334 122 C342 106 358 100 372 104 M436 86 C450 66 474 58 494 62" fill="none" stroke="#fff" stroke-width="12"/>
+<!-- 리본 타이 -->
+<g fill="#FF7F97" stroke-width="9"><path d="M506 652 C470 626 440 632 436 654 C434 682 470 690 506 668Z"/><path d="M518 652 C554 626 584 632 588 654 C590 682 554 690 518 668Z"/><rect x="494" y="642" width="36" height="36" rx="13" fill="#FF9DAE"/></g>
+</g>
+<path d="M296 400 C302 378 312 360 326 344 M288 432 v2" fill="none" stroke="#FFF1CC" stroke-width="12" stroke-linecap="round" opacity=".8"/>
+</svg></svg>
