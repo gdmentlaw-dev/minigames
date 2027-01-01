@@ -65,6 +65,23 @@ img{display:block;-webkit-user-drag:none;pointer-events:none}
 #chef{position:absolute;left:268px;top:936px;width:366px;height:366px;transform-origin:50% 95%;animation:breathe 2.2s ease-in-out infinite}
 #chef.work{animation:sway .32s ease-in-out infinite alternate}
 #chef.panic{animation:shake .2s linear infinite}
+/* 반짝이 그림판, 번쩍, 흔들 */
+#spark{position:absolute;inset:0;width:900px;height:1600px;pointer-events:none;z-index:7}
+.flash{position:absolute;inset:0;animation:flashout .5s ease-out forwards}
+#stage.quake{animation:quake .3s linear}#stage.quake2{animation:quake2 .5s linear}
+/* 바로 위 사람 추격: 화면 가득 */
+#chase{position:fixed;inset:0;z-index:30;overflow:hidden;display:grid;place-items:center;background:#F46F8D;color:#fff;text-align:center;animation:chin .3s cubic-bezier(.3,1.3,.6,1)}
+#chase.top{background:#F2A51E}#chase.pass{background:#2FA47C}
+#chase.thru{animation:chin .25s ease-out,chout .35s ease-in 1.5s forwards;opacity:.96}#chase.pass{animation:chin .25s ease-out,chout .3s ease-in 1.15s forwards}
+#chase .rays{position:absolute;left:50%;top:50%;width:240vmax;height:240vmax;margin:-120vmax;background:repeating-conic-gradient(rgba(255,255,255,.2) 0 11.25deg,transparent 11.25deg 22.5deg);animation:spin 9s linear infinite}
+#chase .in{position:relative;display:grid;gap:6px;justify-items:center;padding:20px;width:100%;max-width:640px}
+#chase .face svg,#chase .face img{width:92px;height:92px;filter:drop-shadow(0 5px 0 rgba(90,40,30,.35));animation:hop .5s ease-in-out infinite}
+#chase small,#chase strong,#chase b,#chase em{font-weight:400;font-style:normal;line-height:1.1;paint-order:stroke fill;-webkit-text-stroke:9px #74402A;overflow-wrap:anywhere;max-width:100%}
+#chase small{font-size:clamp(26px,8vw,40px);color:#FFE45C;animation:slam .35s .05s cubic-bezier(.3,1.7,.6,1) both}
+#chase strong{font-size:clamp(32px,10vw,54px);animation:slam .35s .18s cubic-bezier(.3,1.7,.6,1) both}
+#chase b{font-size:clamp(44px,14.5vw,92px);color:#FFE45C;animation:slam .4s .34s cubic-bezier(.3,1.9,.6,1) both}
+#chase.top b{font-size:clamp(28px,8.5vw,50px);color:#fff}
+#chase em{font-size:clamp(19px,5.4vw,28px);-webkit-text-stroke:7px #74402A;margin-top:8px;animation:slam .35s .6s ease-out both}
 /* 동전 와르르 */
 .coin{position:absolute;left:450px;top:640px;margin:-45px 0 0 -45px;will-change:transform}
 .cash{position:absolute;left:450px;top:560px;transform:translate(-50%,-50%);font-size:78px;line-height:1;white-space:nowrap;color:#F0A01C;-webkit-text-stroke:16px #fff;paint-order:stroke fill;z-index:2;animation:cash 1.1s cubic-bezier(.3,1.6,.6,1) both}
@@ -161,6 +178,13 @@ img{display:block;-webkit-user-drag:none;pointer-events:none}
 @keyframes rage{from{transform:translateX(-50%) rotate(-3deg) scale(.2);opacity:0}}
 @keyframes shakebig{25%{translate:-9px 0}75%{translate:9px 0}}
 @keyframes cash{0%{transform:translate(-50%,-50%) scale(.3);opacity:0}25%{transform:translate(-50%,-50%) scale(1.1);opacity:1}75%{transform:translate(-50%,-60%) scale(1);opacity:1}100%{transform:translate(-50%,-130%) scale(.9);opacity:0}}
+@keyframes flashout{to{opacity:0}}
+@keyframes quake{20%{translate:-7px 4px}40%{translate:6px -5px}60%{translate:-5px -3px}80%{translate:4px 3px}}
+@keyframes quake2{10%{translate:-13px 7px}25%{translate:12px -9px}40%{translate:-11px -6px}55%{translate:9px 7px}70%{translate:-7px 4px}85%{translate:5px -3px}}
+@keyframes chin{from{transform:scale(1.25);opacity:0}}
+@keyframes chout{to{transform:translateY(-12%);opacity:0}}
+@keyframes spin{to{rotate:360deg}}
+@keyframes slam{from{transform:scale(2.6);opacity:0}}
 @keyframes sayin{from{transform:translateX(-50%) scale(.5);opacity:0}}
 @keyframes fadein{from{opacity:0}}
 @keyframes show{to{opacity:1}}
@@ -183,4 +207,4 @@ img{display:block;-webkit-user-drag:none;pointer-events:none}
 @keyframes flash{50%{filter:brightness(1.14)}}
 @keyframes rise{0%{transform:translate(-50%,20px) scale(.6);opacity:0}20%{transform:translate(-50%,0) scale(1.1);opacity:1}100%{transform:translate(-50%,-120px);opacity:0}}
 @keyframes stamp{from{transform:translateX(-50%) rotate(-3deg) scale(2);opacity:0}}
-@media (prefers-reduced-motion:reduce){.cust .body,#chef,#mixer,#oven,#smoke,.pill,.door,#ad img,#stage.peak::after{animation:none!important}}
+@media (prefers-reduced-motion:reduce){#stage.quake,#stage.quake2,#chase .rays{animation:none!important}.cust .body,#chef,#mixer,#oven,#smoke,.pill,.door,#ad img,#stage.peak::after{animation:none!important}}

@@ -6,6 +6,10 @@
   const img = (n, c = '', x = '') => `<img src="${src(n)}" class="${c}" alt="" ${x}>`;
   const rnd = (a, b) => a + Math.random() * (b - a);
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  // 사이트가 옛 index.html을 잠깐 기억하고 있어도 멈추지 않게, 없는 것은 여기서 채워요
+  const FX = window.BakeryFx || new Proxy({}, { get: () => () => {} });
+  if (!$('spark')) { const c = document.createElement('canvas'); c.id = 'spark'; $('stage').insertBefore(c, $('fx')); }
+  if (!$('chase')) { const d = document.createElement('div'); d.id = 'chase'; d.hidden = true; document.body.append(d); }
 
   // ---------- 숫자 조절하는 곳 (난이도는 여기만 바꾸면 돼요) ----------
   const PLAY = 180;            // 한 판 길이(초)
@@ -91,7 +95,46 @@
       });
     } catch (e) { /* 소리를 못 내는 환경 */ }
   }
+  // 쉬익, 콜록, 우르릉 같은 바람 소리. from -> to 로 높낮이가 바뀌어요
+  let hiss = null;
+  function whoosh(from, to, dur, vol = 0.12, type = 'bandpass', at = 0) {
+    if (muted) return;
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      if (ac.state === 'suspended') ac.resume();
+      if (!hiss) { hiss = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i += 1) d[i] = Math.random() * 2 - 1; }
+      const n = ac.createBufferSource(); const f = ac.createBiquadFilter(); const g = ac.createGain(); const s = ac.currentTime + at;
+      n.buffer = hiss; n.loop = true; f.type = type; f.Q.value = 1.1; f.frequency.setValueAtTime(from, s); f.frequency.exponentialRampToValueAtTime(to, s + dur);
+      g.gain.setValueAtTime(0.0001, s); g.gain.linearRampToValueAtTime(vol, s + Math.min(0.04, dur / 3)); g.gain.exponentialRampToValueAtTime(0.0008, s + dur);
+      n.connect(f).connect(g).connect(ac.destination); n.start(s); n.stop(s + dur + 0.02);
+    } catch (e) { /* 소리를 못 내는 환경 */ }
+  }
+  function slide(f0, f1, dur, vol = 0.1, type = 'triangle', at = 0) { // 미끄러지는 소리
+    if (muted) return;
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      const o = ac.createOscillator(); const g = ac.createGain(); const s = ac.currentTime + at;
+      o.type = type; o.frequency.setValueAtTime(f0, s); o.frequency.exponentialRampToValueAtTime(f1, s + dur);
+      g.gain.setValueAtTime(vol, s); g.gain.exponentialRampToValueAtTime(0.0008, s + dur); o.connect(g).connect(ac.destination); o.start(s); o.stop(s + dur + 0.02);
+    } catch (e) { /* 무시 */ }
+  }
   const sfx = {
+    ing: { flour: () => whoosh(900, 300, 0.22, 0.16), milk: () => { slide(420, 900, 0.1, 0.1, 'sine'); slide(520, 1100, 0.1, 0.08, 'sine', 0.09); }, butter: () => slide(300, 150, 0.14, 0.16, 'sine'), choco: () => [0, 0.04, 0.08, 0.13].forEach((t) => slide(rnd(900, 1500), 700, 0.05, 0.06, 'square', t)), strawberry: () => slide(600, 1300, 0.12, 0.12, 'sine') },
+    mix: () => { for (let i = 0; i < 9; i += 1) whoosh(i % 2 ? 1500 : 900, i % 2 ? 900 : 1500, 0.13, 0.07, 'bandpass', i * 0.12); slide(150, 230, 1.05, 0.045, 'sawtooth'); },
+    doughOk: () => beep([[784, 0, 0.1], [1047, 0.08, 0.1], [1319, 0.16, 0.22]], 'triangle', 0.13),
+    fart: () => { slide(150, 62, 0.42, 0.16, 'sawtooth'); slide(110, 55, 0.3, 0.12, 'square', 0.36); },
+    door: () => { slide(240, 120, 0.12, 0.14, 'triangle'); whoosh(600, 200, 0.16, 0.1); },
+    fresh: () => beep([[1319, 0, 0.1], [1661, 0.06, 0.1], [1976, 0.12, 0.1], [2637, 0.18, 0.4]], 'sine', 0.11),
+    berry: () => { slide(500, 1500, 0.14, 0.14, 'sine'); beep([[2093, 0.14, 0.25], [2637, 0.2, 0.3]], 'sine', 0.09); },
+    love: () => beep([[1047, 0, 0.1], [1319, 0.07, 0.1], [1568, 0.14, 0.2]], 'sine', 0.08),
+    trash: () => { whoosh(2400, 500, 0.2, 0.16); slide(180, 80, 0.14, 0.14, 'triangle', 0.12); },
+    poof: () => { whoosh(260, 1400, 0.5, 0.24, 'lowpass'); whoosh(1200, 220, 1.5, 0.15, 'lowpass', 0.35); [0.9, 1.15, 1.7, 1.92].forEach((t) => whoosh(900, 420, 0.13, 0.22, 'bandpass', t)); }, // 펑! 그리고 콜록콜록
+    thunder: () => { whoosh(300, 60, 0.9, 0.34, 'lowpass'); slide(110, 45, 0.7, 0.18, 'sawtooth'); },
+    rage: () => { slide(520, 130, 0.3, 0.12, 'sawtooth'); slide(390, 98, 0.36, 0.12, 'square', 0.06); whoosh(500, 120, 0.4, 0.2, 'lowpass'); },
+    vip: () => beep([[784, 0, 0.12], [988, 0.1, 0.12], [1175, 0.2, 0.12], [1568, 0.3, 0.16], [1976, 0.42, 0.5], [2349, 0.42, 0.5]], 'triangle', 0.12),
+    combo: (n) => { const b = 523 * 2 ** (Math.min(n, 30) / 30); beep([[b, 0, 0.1], [b * 1.26, 0.07, 0.1], [b * 1.5, 0.14, 0.1], [b * 2, 0.21, 0.35]], 'square', 0.055); },
+    cheer: () => { whoosh(700, 1800, 0.9, 0.12); beep([[523, 0, 0.14], [659, 0.13, 0.14], [784, 0.26, 0.14], [1047, 0.39, 0.5], [1319, 0.39, 0.5], [1568, 0.39, 0.5]], 'triangle', 0.13); },
+    chase: () => { [0, 0.16, 0.32].forEach((t) => slide(90, 60, 0.12, 0.3, 'sine', t)); beep([[659, 0.48, 0.12], [880, 0.6, 0.45]], 'square', 0.07); },
     tap: () => beep([[520, 0, 0.07]]),
     bell: () => beep([[1180, 0, 0.3], [1570, 0.08, 0.4]], 'sine', 0.09),
     ding: () => beep([[1320, 0, 0.15], [1760, 0.12, 0.35]], 'sine', 0.13),
@@ -191,7 +234,7 @@
   const fresh = () => ({
     on: true, paused: false, t: PLAY, last: 0, money: 0, combo: 0, bestCombo: 0,
     bowl: [], mix: null, dough: null, oven: null, rack: [null, null, null, null], sel: -1,
-    cust: [null, null, null], spawn: 0.7, empty: 0, peak: 0, mult: 2, clown: 0, crowd: 0, ads: 0, vip: 0, lastCall: false, count: 6,
+    cust: [null, null, null], spawn: 0.7, empty: 0, peak: 0, mult: 2, clown: 0, crowd: 0, ads: 0, vip: 0, hold: 0, lastCall: false, count: 6,
     peaks: [rnd(38, 62), rnd(100, 135)], lulls: [rnd(24, 32), rnd(74, 88), rnd(138, 146)], lull: 0,
     sold: 0, lost: 0, burnt: 0, n: 0,
   });
@@ -232,6 +275,9 @@
   }
   function addMoney(n) { G.money = Math.max(0, G.money + n); }
 
+  function quake(big) { const el = $('stage'); el.classList.remove('quake', 'quake2'); void el.offsetWidth; el.classList.add(big ? 'quake2' : 'quake'); }
+  function flash(color) { const d = document.createElement('div'); d.className = 'flash'; d.style.background = color; $('fx').append(d); setTimeout(() => d.remove(), 500); }
+
   // ---------- 손님 ----------
   const boss = () => G.cust.find((c) => c && c.type === 'rude' && !c.gone); // 지금 버티고 있는 진상
   function newCustomer(i) {
@@ -266,9 +312,10 @@
     c.el = el; c.barEl = el.querySelector('.bar'); c.sayEl = el.querySelector('.say'); c.sayT = 1.4; c.faceEl = el.querySelector('.face');
     $('customers').append(el); G.cust[i] = c; G.n += 1;
     setTimeout(() => el.classList.remove('in'), 460);
-    sfx.bell();
+    if (type !== 'rude') sfx.bell();
+    if (type === 'rude') { sfx.thunder(); FX.rude(cx(c), 640); quake(); flash('rgba(40,30,60,.55)'); }
     if (type === 'group') banner('단체 손님 등장!');
-    if (type === 'vip') { banner('단골 VIP 등장! 2배로 내요'); sfx.peak(); }
+    if (type === 'vip') { banner('단골 VIP 등장! 2배로 내요'); sfx.vip(); FX.vip(cx(c), 560); flash('rgba(255,225,110,.6)'); }
   }
   // 진상은 기다리는 동안 없는 메뉴를 자꾸 찾아요
   function mutter(c, dt) {
@@ -292,7 +339,7 @@
   }
   function nudge(c) { c.el.classList.remove('nudge'); void c.el.offsetWidth; c.el.classList.add('nudge'); }
   function angryLeave(c, why, loss) {
-    G.lost += 1; G.combo = 0; sfx.bad();
+    G.lost += 1; G.combo = 0; sfx.rage(); FX.angry(cx(c), 560); quake(true);
     if (c.type === 'rude') {
       loss += 3;
       G.cust.forEach((o) => { if (o && o !== c && !o.gone) o.left -= o.wait * 0.2; });
@@ -332,7 +379,7 @@
     let pay = bald ? MENU[it.k].price / 2 : MENU[it.k].price;
     if (!bald && c.left / c.wait > 0.55) pay += 1;              // 빨리 주면 팁
     if (c.type === 'rude') pay += 5;                   // 진상을 잘 달래면 수고비 5,000원
-    if (G.combo && G.combo % 5 === 0) { pay += 3; banner(`${G.combo}연속 성공! +3,000원`, 1100); }
+    if (G.combo && G.combo % 5 === 0) { pay += 3; banner(`${G.combo}연속 성공! +3,000원`, 1100); FX.combo(G.combo); sfx.combo(G.combo); }
     if (G.combo && G.combo % VIP_EVERY === 0 && G.t > 12) { G.vip += 1; G.spawn = Math.min(G.spawn, 0.6); }
     const all = c.want.every((x) => x.done);
     if (all && c.type === 'group') pay += 8;
@@ -341,7 +388,7 @@
     if (G.peak > 0) pay *= G.mult;
     addMoney(pay); c.paid += pay; if (!all) { sfx.coin(); float(cx(c), 500, `+${won(pay)}`); }
     if (all) {
-      if (bald) { leave(c, 'angry'); float(cx(c), 690, `+${won(pay)}`); } else { leave(c, 'happy'); coins(c.paid); }
+      if (bald) { leave(c, 'angry'); float(cx(c), 690, `+${won(pay)}`); } else { leave(c, 'happy'); coins(c.paid); FX.love(cx(c), 600, c.type === 'vip' ? 20 : 9); sfx.love(); }
       if (c.type === 'rude') { // 진상이 사라지면 기다리던 손님들 기분이 풀려요
         G.cust.forEach((o) => { if (o && o !== c && !o.gone) { o.left = Math.min(o.wait, o.left + o.wait * 0.25); float(cx(o), 700, '속 시원~'); } });
         toast('진상 처리 성공! 수고비 +5,000원');
@@ -350,7 +397,7 @@
   }
 
   // ---------- 조리 ----------
-  const live = () => G && G.on && !G.paused && G.clown <= 0;
+  const live = () => G && G.on && !G.paused && G.clown <= 0 && G.hold <= 0;
   const srcOf = (it) => (it.q === 'fail' ? './img/dough-fail.svg' : src(artOf(it)));
   const artOf = (it) => (it.q === 'ok' ? MENU[it.k].final : `${MENU[it.k].art}-${it.q}`);
   function tapIng(i) {
@@ -358,11 +405,11 @@
     const n = INGS[i][0];
     if (n === 'strawberry') { // 구운 케익이 있으면 딸기를 올려요
       const s = G.rack.findIndex((it) => it && it.q === 'sponge');
-      if (s >= 0) { G.rack[s].q = 'ok'; fly('ing-strawberry', 810, 1400, 346 + s * 99, 820); sfx.ding(); drawRack(); return; }
+      if (s >= 0) { G.rack[s].q = 'ok'; fly('ing-strawberry', 810, 1400, 346 + s * 99, 820); sfx.berry(); setTimeout(() => FX.berry(346 + s * 99, 820), 240); drawRack(); return; }
     }
     if (G.mix || G.dough) { toast(G.mix ? '지금 섞는 중이에요' : '반죽을 먼저 오븐에 넣어요'); return; }
     if (G.bowl.includes(n)) { toast('이미 넣은 재료예요'); return; }
-    G.bowl.push(n); fly('ing-' + n, 90 + i * 180, 1400, 110, 950); sfx.tap(); drawBowl();
+    G.bowl.push(n); fly('ing-' + n, 90 + i * 180, 1400, 110, 950); FX.tap(90 + i * 180, 1420); sfx.ing[n](); setTimeout(() => FX.ing(n, 110, 930), 230); drawBowl();
   }
   function tapMixer() {
     if (!live() || G.mix) return;
@@ -374,10 +421,10 @@
       }
       if (G.oven) { toast('오븐이 아직 차 있어요'); return; }
       fly(G.dough === 'choco' ? 'dough-choco' : 'dough', 130, 960, 750, 950);
-      G.oven = { k: G.dough, t: 0, at: performance.now(), rang: false, burnt: false }; G.dough = null; sfx.tap(); drawBowl(); return;
+      G.oven = { k: G.dough, t: 0, at: performance.now(), rang: false, burnt: false }; G.dough = null; sfx.door(); drawBowl(); return;
     }
     if (!G.bowl.length) { toast('아래에서 재료를 골라 담아요'); return; }
-    G.mix = { t: MIX, k: BY_KEY[keyOf(G.bowl)] || 'fail' }; sfx.tap();
+    G.mix = { t: MIX, k: BY_KEY[keyOf(G.bowl)] || 'fail' }; sfx.mix();
   }
   function tapOven() {
     if (!live()) return;
@@ -391,7 +438,7 @@
     if (q === 'burnt') G.burnt += 1;
     G.rack[s] = { k: o.k, q }; G.oven = null;
     fly(artOf(G.rack[s]), 750, 950, 346 + s * 99, 820);
-    (q === 'raw' || q === 'burnt' ? sfx.bad : sfx.ding)();
+    if (q === 'raw') sfx.bad(); else if (q === 'burnt') { sfx.trash(); FX.trash(750, 930); } else { sfx.fresh(); setTimeout(() => FX.fresh(346 + s * 99, 820), 250); }
     if (q === 'raw') toast('앗, 아직 덜 익었어요');
     if (q === 'burnt') toast('다 타버렸어요...');
     if (q === 'sponge') toast('이제 딸기를 올려요!');
@@ -403,13 +450,14 @@
   }
   function tapTrash() {
     if (!live()) return;
-    if (G.sel >= 0) { G.rack[G.sel] = null; G.sel = -1; sfx.tap(); drawRack(); return; }
-    if (G.dough || G.bowl.length) { if (G.mix) return; G.dough = null; G.bowl = []; sfx.tap(); drawBowl(); return; }
+    const toss = () => { sfx.trash(); FX.trash(84, 1160); };
+    if (G.sel >= 0) { G.rack[G.sel] = null; G.sel = -1; toss(); drawRack(); return; }
+    if (G.dough || G.bowl.length) { if (G.mix) return; G.dough = null; G.bowl = []; toss(); drawBowl(); return; }
     const bad = G.rack.findIndex((it) => it && (it.q === 'burnt' || it.q === 'raw' || it.q === 'fail'));
-    if (bad >= 0) { G.rack[bad] = null; sfx.tap(); drawRack(); return; }
+    if (bad >= 0) { G.rack[bad] = null; toss(); drawRack(); return; }
     toast('버릴 빵을 먼저 눌러요');
   }
-  function startPeak(sec, m, mult = 2) { G.mult = G.peak > 0 ? Math.max(G.mult, mult) : mult; G.peak = Math.max(G.peak, sec); G.spawn = 0.2; G.lull = 0; banner(m, 1900); sfx.peak(); }
+  function startPeak(sec, m, mult = 2) { G.mult = G.peak > 0 ? Math.max(G.mult, mult) : mult; G.peak = Math.max(G.peak, sec); G.spawn = 0.2; G.lull = 0; banner(m, 1900); sfx.peak(); FX.party(); flash('rgba(255,216,77,.6)'); }
   const isEmpty = () => !G.cust.some(Boolean);
   function crowd() { G.crowd = Math.round(rnd(...CROWD)); G.spawn = 0.2; G.lull = 0; }
   function tapAd() {
@@ -423,7 +471,7 @@
   function tapClown() {
     if (!live()) return;
     if (!isEmpty()) { toast('호객은 손님이 없을 때만 할 수 있어요'); return; }
-    G.clown = CLOWN_TIME; G.sel = -1; G.lull = 0; drawRack(); street(true);
+    G.clown = CLOWN_TIME; G.sel = -1; G.lull = 0; drawRack(); street(true); FX.party(60);
   }
   // 가게 밖 거리에서 춤추기
   function street(open) {
@@ -455,6 +503,7 @@
     const g = G; const o = g.oven;
     if (g.on && !g.paused) music(g.clown > 0 ? 'dance' : g.t <= LAST_CALL ? 'hurry' : g.peak > 0 ? 'peak' : 'shop');
     $('time').textContent = `${Math.floor(Math.ceil(g.t) / 60)}:${String(Math.ceil(g.t) % 60).padStart(2, '0')}`;
+    checkPass(g);
     $('time').parentNode.classList.toggle('hot', g.t <= 20);
     $('money').textContent = won(g.money); $('combo').textContent = g.combo;
     $('comboChip').classList.toggle('hot', g.combo >= 5);
@@ -500,15 +549,16 @@
   // ---------- 매 순간 ----------
   function step(dt) {
     const g = G; g.t -= dt; const past = PLAY - g.t;
-    if (g.mix && g.clown <= 0) { g.mix.t -= dt; if (g.mix.t <= 0) { g.dough = g.mix.k; g.mix = null; g.bowl = []; if (g.dough === 'fail') { sfx.bad(); toast('레시피가 틀렸어요!'); } else sfx.ding(); drawBowl(); } else drawBowl(); }
-    if (!g.lastCall && g.t <= LAST_CALL) { g.lastCall = true; banner('곧 문 닫아요! 서둘러요!', 1900); sfx.alarm(); }
+    if (g.mix && g.clown <= 0) { g.mix.t -= dt; if (g.mix.t <= 0) { g.dough = g.mix.k; g.mix = null; g.bowl = []; if (g.dough === 'fail') { sfx.fart(); FX.stink(110, 940); toast('레시피가 틀렸어요!'); } else { sfx.doughOk(); FX.doughOk(110, 930); } drawBowl(); } else { if (Math.random() < 0.5) FX.mixing(110, 940); drawBowl(); } }
+    if (!g.lastCall && g.t <= LAST_CALL) { g.lastCall = true; banner('곧 문 닫아요! 서둘러요!', 1900); sfx.alarm(); flash('rgba(240,50,60,.45)'); quake(); }
     if (g.t <= g.count - 1) { g.count = Math.ceil(g.t); if (g.count > 0) sfx.tick(g.count); } // 5, 4, 3, 2, 1
     const o = g.oven; let burn = false;
     if (o) {
       o.t += dt; const b = MENU[o.k].bake;
-      if (!o.rang && o.t >= b) { o.rang = true; sfx.ding(); }
+      if (!o.rang && o.t >= b) { o.rang = true; sfx.ding(); FX.ready(750, 940); }
       burn = o.t > b + OK_TIME;
-      if (burn && !o.burnt) { o.burnt = true; sfx.alarm(); banner('오븐이 타고 있어요!', 1200); }
+      if (burn && !o.burnt) { o.burnt = true; sfx.poof(); sfx.alarm(); FX.smokeOut(750, 900); quake(true); banner('오븐이 타고 있어요!', 1400); g.cust.forEach((c) => { if (c && !c.gone) setTimeout(() => float(cx(c), 640, '콜록!', true), rnd(700, 1500)); }); }
+      if (burn && Math.random() < dt * 9) FX.smoulder(750, 830);
     }
     g.peak = Math.max(0, g.peak - dt);
     if (g.clown > 0) { g.clown -= dt; if (g.clown <= 0) { g.clown = 0; street(false); crowd(); banner('손님이 몰려와요!', 1500); } }
@@ -532,8 +582,52 @@
   function loop(now) {
     if (!G || !G.on) return;
     const dt = Math.min(0.1, (now - G.last) / 1000 || 0); G.last = now;
+    if (G.hold > 0) { G.hold -= dt; raf = requestAnimationFrame(loop); return; } // 추격 화면이 뜬 동안은 시간이 멈춰요
     if (!G.paused) { step(dt); if (G.on) draw(); }
     if (G.on) raf = requestAnimationFrame(loop);
+  }
+
+  // ---------- 바로 위 사람 추격 ----------
+  // 팀 사이트에서는 오늘 번 돈, 통합 사이트에서는 지금까지 번 돈 순위로 비교해요
+  async function board() {
+    const hub = window.MiniHub; if (!hub || !hub.getGameRanking) return null;
+    const me = hub.getPlayer && hub.getPlayer(); if (!me || !me.id) return null;
+    let rows = null; let today = false;
+    if (hub.getGainRanking) { try { rows = await hub.getGainRanking(ID, 'today', 1000); today = true; } catch (e) { rows = null; } }
+    if (!rows) { today = false; try { rows = await hub.getGameRanking(ID, 1000); } catch (e) { return null; } }
+    if (!Array.isArray(rows)) return null;
+    rows = rows.map((x) => ({ id: x.player_id, name: String(x.name || '?'), score: Number(x.score) || 0, avatar: x.avatar })).sort((a, b) => b.score - a.score);
+    const i = rows.findIndex((x) => x.id === me.id);
+    return { rows, i, me: i >= 0 ? rows[i].score : 0, today };
+  }
+  let chaseT = 0; let chaseAt = 0;
+  function closeChase() { clearTimeout(chaseT); $('chase').hidden = true; if (G) G.hold = 0; }
+  function bigChase(small, name, main, sub, kind, ms, face) {
+    const el = $('chase'); el.hidden = true; void el.offsetWidth; el.className = kind;
+    el.innerHTML = '<div class="rays"></div><div class="in"><span class="face"></span><small></small><strong></strong><b></b><em></em></div>';
+    if (face && window.MiniHub && window.MiniHub.avatar) { try { el.querySelector('.face').innerHTML = window.MiniHub.avatar(face, 92); } catch (e) { /* 얼굴 없이 */ } }
+    [['small', small], ['strong', name], ['b', main], ['em', sub]].forEach(([q, t]) => { el.querySelector(q).textContent = t; });
+    el.hidden = false; chaseAt = performance.now(); clearTimeout(chaseT); chaseT = setTimeout(closeChase, ms);
+    if (G && G.on) G.hold = ms / 1000 - 0.15;
+  }
+  function showChase(d, live2) {
+    if (!d) return;
+    const when = d.today ? '오늘' : '누적'; const ms = live2 ? 1900 : 3000; const kind = live2 ? 'go thru' : 'go';
+    if (d.i === 0) {
+      const n = d.rows[1];
+      bigChase(`${when} 1위!`, live2 ? '자리를 지켜라!' : '내가 일등이다냥!', n ? `${n.name}님이 ${won(d.me - n.score)} 뒤에` : '아직 혼자예요', n ? '방심하면 따라잡혀요' : '기록을 쭉쭉 올려 봐요', kind + ' top', ms, d.rows[0]);
+    } else {
+      const up = d.i > 0 ? d.rows[d.i - 1] : d.rows[d.rows.length - 1]; if (!up) return;
+      const gap = Math.max(1, up.score - d.me + (up.score === d.me ? 1 : 0));
+      bigChase(`${when} ${d.i > 0 ? d.i : d.rows.length}위`, `${up.name}님까지`, `${won(gap)}!`, d.i > 0 ? `지금 나는 ${d.i + 1}위` : '이번 판에 순위에 올라가 봐요', kind, ms, up);
+    }
+    sfx.chase();
+  }
+  // 장사 도중 윗사람 기록을 넘으면 바로 알려 줘요
+  function checkPass(g) {
+    const d = g.board; if (!d || !d.ahead || !d.ahead.length) return;
+    let hit = null; while (d.ahead.length && d.me + g.money > d.ahead[0].score) hit = d.ahead.shift();
+    if (hit) { bigChase('추월!', `${hit.name}님을`, '제쳤다!', `지금 ${d.today ? '오늘' : '누적'} ${d.ahead.length + 1}위`, 'go thru pass', 1500, hit); FX.party(70); sfx.cheer(); }
   }
 
   // ---------- 카드 ----------
@@ -581,13 +675,19 @@
   function resume() { $('panel').hidden = true; G.paused = false; G.last = performance.now(); }
   function goHome() { if (window.MiniHub && window.MiniHub.exit) window.MiniHub.exit(); else startCard(); }
   function clearStage() {
-    $('customers').innerHTML = ''; $('fx').innerHTML = ''; ['banner', 'toast', 'ad', 'wind', 'smoke', 'gauge', 'queue'].forEach((i) => { $(i).hidden = true; });
+    $('customers').innerHTML = ''; $('fx').innerHTML = ''; FX.clear(); closeChase(); ['banner', 'toast', 'ad', 'wind', 'smoke', 'gauge', 'queue'].forEach((i) => { $(i).hidden = true; });
     $('stage').classList.remove('peak'); $('hud').classList.remove('hurry'); street(false);
   }
   function start() {
     clearStage(); G = fresh(); $('panel').hidden = true; $('hud').hidden = false; fit();
     drawBowl(); drawRack(); draw(); sfx.peak(); banner('어서오세요!', 1100);
     G.last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
+    const g = G;
+    saving.catch(() => {}).then(board).then((d) => {
+      if (!d || G !== g || !g.on) return;
+      d.ahead = (d.i >= 0 ? d.rows.slice(0, d.i) : d.rows.slice()).reverse(); g.board = d; // 가까운 사람부터
+      if (PLAY - g.t < 5 && !g.paused) showChase(d, true);
+    }).catch(() => {});
   }
   function end() {
     const g = G; g.on = false; cancelAnimationFrame(raf); draw(); sfx.peak();
@@ -598,7 +698,9 @@
       ${stats(g)}
       <p id="saved">기록 저장 중...</p><button class="btn" id="go">한 판 더</button><button class="btn sub" id="fin">게임 끝내기</button>`);
     $('go').onclick = start; $('fin').onclick = leaveGame;
+    FX.party(record ? 150 : 90); sfx.cheer();
     saving = finishSave(g.money);
+    saving.then(board).then((d) => { if (G === g && !$('panel').hidden) showChase(d, false); }).catch(() => {});
     saving.then(() => { const e = $('saved'); if (e) e.innerHTML = `내 최고 ${won(save.best)}<br>지금까지 번 돈 ${won(save.lifetime)}`; });
   }
 
@@ -610,6 +712,7 @@
     on(b, () => tapIng(i)); $('shelf').append(b);
   });
   for (let i = 0; i < 4; i += 1) { const b = document.createElement('button'); b.className = 'slot'; on(b, () => tapRack(i)); $('rack').append(b); }
+  FX.attach($('spark')); $('chase').addEventListener('pointerdown', () => { if (performance.now() - chaseAt > 600) closeChase(); }); // 누르면 바로 넘어가요
   on($('mixer'), tapMixer); on($('oven'), tapOven); on($('trash'), tapTrash); on($('adBtn'), tapAd); on($('clownBtn'), tapClown);
   on($('book'), () => { if (live()) pauseCard(true); });
   $('pause').onclick = () => pauseCard(false);
@@ -626,7 +729,7 @@
   document.addEventListener('touchend', (e) => { // 카드와 위쪽 버튼: 빠른 두 번째 톡은 확대 대신 버튼 누르기로만
     if (ac && ac.state === 'suspended') ac.resume();
     const quick = e.timeStamp - tapT < 400; tapT = e.timeStamp;
-    if (!quick || e.target.closest('#stage,#sky')) return;
+    if (!quick || e.target.closest('#stage,#sky,#chase')) return;
     stopZoom(e);
     const p = e.changedTouches[0]; const b = e.target.closest('button');
     if (b && !b.disabled && Math.hypot(p.clientX - tapX, p.clientY - tapY) < 12) b.click();
