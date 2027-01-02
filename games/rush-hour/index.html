@@ -75,7 +75,6 @@
   .lv { background: var(--card); border: 2px solid var(--line); border-radius: 6px; padding: 8px 2px;
         cursor: pointer; font: inherit; color: inherit; display: flex; flex-direction: column; gap: 2px; align-items: center; }
   .lv .n { font-size: 18px; font-weight: 800; }
-  .lv svg { width: 66px; height: 66px; display: block; }
   .lv .m { font-size: 10px; color: var(--sub); }
   .lv .df { font-size: 12px; color: var(--gold); letter-spacing: 1px; }
   .lv .st { font-size: 12px; min-height: 1.2em; font-weight: 700; }
@@ -448,17 +447,6 @@
   }
 
   // ---------- 판 고르기 ----------
-  // 시작 상태를 작은 그림(SVG)으로 그린다. 서버 요청 없이 levels.json 정보만 사용
-  function thumb(l) {
-    const u = 10, pad = 2, size = N * u + pad * 2;
-    let r = "";
-    l.cars.forEach((c, i) => {
-      const h = c[3] === "h", w = (h ? c[2] : 1) * u - 1, ht = (h ? 1 : c[2]) * u - 1;
-      const fill = i === 0 ? "#dc3b2a" : COLORS[i % COLORS.length];
-      r += `<rect x="${pad + c[0] * u + .5}" y="${pad + c[1] * u + .5}" width="${w}" height="${ht}" rx="1" fill="${fill}"${i === 0 ? '' : ""}/>`;
-    });
-    return `<svg viewBox="0 0 ${size} ${size}"><rect width="${size}" height="${size}" rx="1" fill="#353b45"/>${r}</svg>`;
-  }
   function renderSelect() {
     const done = clearedCount();
     $("summary").innerHTML = allCleared()
@@ -469,7 +457,7 @@
       const b = best[l.id];
       const b2 = document.createElement("button");
       b2.className = "lv" + (b != null ? (b === l.min ? " perfect" : " done") : "");
-      b2.innerHTML = `<span class="n">${l.no}</span>${thumb(l)}<span class="df">${stars(diff(l))}</span><span class="m">${diff(l) * 100}점 · 최소 ${l.min}</span>` +
+      b2.innerHTML = `<span class="n">${l.no}</span><span class="df">${stars(diff(l))}</span><span class="m">${diff(l) * 100}점 · 최소 ${l.min}</span>` +
         `<span class="st">${b == null ? "" : (b === l.min ? "✓ " : "↻ ") + ptsOf(l) + "점"}</span>`;
       b2.onclick = () => startLevel(l.id);
       g.appendChild(b2);
