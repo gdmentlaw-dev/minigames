@@ -153,7 +153,8 @@
   #c-text .stats div + div { border-left: 1px solid var(--line); }
   #c-text .stats small { display: block; font-size: 12px; color: var(--sub); }
   #c-text .stats b { font-size: 20px; color: var(--ink); font-variant-numeric: tabular-nums; }
-  #c-text .goal, #c-text .mybest { font-size: 13px; }
+  #c-text .mybest, #c-goal { font-size: 13px; }
+  #c-goal:empty { display: none; }
   /* 시작 화면 랭킹 (놀이터의 오늘 / 이번 주 / 역대) */
   .rk-box { width: 100%; max-width: 320px; background: var(--card, rgba(255,255,255,.06)); border-radius: 12px; padding: 10px 12px; }
   .rk-box[hidden] { display: none; }
@@ -228,8 +229,8 @@
     <div id="clear">
       <div id="c-big">클리어!</div>
       <div class="desc" id="c-text"></div>
+      <div class="row"><span class="desc" id="c-goal"></span><button class="btn sub small" id="c-retry">⟲ 다시 도전</button></div>
       <div id="c-nexts"></div>
-      <button class="btn sub" id="c-retry">⟲ 다시 도전</button>
       <button class="btn sub" id="c-list">☰ stages</button>
     </div>
   </section>
@@ -948,10 +949,10 @@
       let t = `<div class="head">${gain > 0 ? `<span class="gain">+${gain}점</span>` : `<span class="same">점수 변화 없음</span>`}${badge}</div>` +
         `<div class="stats"><div><small>내 이동</small><b>${mv}번</b></div>` +
         `<div><small>총점<span class="pos"></span></small><b>${score()}</b></div></div>`;
-      // 최소 이동은 내 기록이 아니라 목표라서 카드 밖에 따로 (달성했으면 제목에 이미 나온다)
-      if (mv > l.min) t += `<div class="goal">🎯 목표는 <span class="minb">최소 ${l.min}번</span></div>`;
+      // 최소 이동은 내 기록이 아니라 목표라서 카드 밖(다시 도전 버튼 옆)에 따로 보여준다
       if (mv > best[l.id]) t += `<div class="mybest">내 최고 ${best[l.id]}번</div>`;   // 예전보다 못한 판일 때만
       $("c-text").innerHTML = t;
+      $("c-goal").innerHTML = mv > l.min ? `🎯 목표는 <span class="minb">최소 ${l.min}번</span>` : "";
       renderNexts();
       $("clear").classList.add("on");
       confetti();
