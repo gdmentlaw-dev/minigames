@@ -141,6 +141,11 @@
                  font-weight: 900; letter-spacing: .5px; padding: 2px 6px; border-radius: 3px; }
   #c-big { font-size: 34px; font-weight: 800; color: var(--green); text-align: center; }
   #c-big small { display: block; font-size: 17px; color: var(--ink); }
+  #c-big .df { color: var(--gold); letter-spacing: 1px; margin-left: 4px; }
+  #c-text .gain { color: var(--gold); font-size: 32px; font-weight: 900; }
+  #c-text .same { font-weight: 700; }
+  #c-text .rec { display: inline-block; background: var(--amber); color: #2b313b; font-size: 12px; font-weight: 800;
+                 border-radius: 10px; padding: 0 8px; vertical-align: middle; }
   /* 시작 화면 랭킹 (놀이터의 오늘 / 이번 주 / 역대) */
   .rk-box { width: 100%; max-width: 320px; background: var(--card, rgba(255,255,255,.06)); border-radius: 12px; padding: 10px 12px; }
   .rk-box[hidden] { display: none; }
@@ -926,17 +931,16 @@
     updateInfo();
     const l = cur.level, prev = best[l.id], mv = cur.moves;
     let improved = prev == null || mv < prev;
-    const before = score();            // 이번 판 반영 전 총점
     if (improved) { best[l.id] = mv; await saveProgress(); }
     setTimeout(async () => {
-      $("c-big").innerHTML = `<small>level ${l.no}</small>` + (mv === l.min ? "✓ 최소 이동 클리어!" : "클리어!");
+      $("c-big").innerHTML = `<small>level ${l.no} <span class="df">${stars(diff(l))}</span></small>` + (mv === l.min ? "✓ 최소 이동 클리어!" : "클리어!");
+      // 크게 보여줄 것은 이번에 얻은 점수 하나. 나머지는 작게
       const gain = stagePts(l, best[l.id]) - (prev != null ? stagePts(l, prev) : 0);   // 이 판에서 새로 늘어난 점수
-      let t = `${mv}번 이동 <span class="minb">최소 ${l.min}번</span><br>${stars(diff(l))} 최대 ${diff(l) * 100}점<br>` +
-        `<b style="color:var(--gold)">${gain > 0 ? gain + "점 추가" : "점수 갱신 없음"}</b>`;
-      if (prev != null && improved) t += `<br>🎉 새 기록!`;
-      t += `<br>내 최고 기록: ${best[l.id]}번(${stagePts(l, best[l.id])}/${diff(l) * 100})`;
-      const after = score();
-      t += `<br>총점 ${after !== before ? before + " → " : ""}<b style="color:var(--gold)">${after}</b>`;
+      const badge = prev != null && improved ? ' <span class="rec">🎉 새 기록</span>' : "";
+      let t = (gain > 0 ? `<span class="gain">+${gain}점</span>` : `<span class="same">점수 변화 없음</span>`) + badge +
+        `<br>${mv}번 이동 · <span class="minb">최소 ${l.min}번</span>`;
+      if (mv > best[l.id]) t += `<br>내 최고 ${best[l.id]}번`;   // 예전보다 못한 판일 때만
+      t += `<br>총점 <b style="color:var(--gold)">${score()}</b>`;
       $("c-text").innerHTML = t;
       renderNexts();
       $("clear").classList.add("on");
