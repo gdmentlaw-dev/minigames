@@ -128,7 +128,7 @@
   #clear.on { display: flex; }
   #c-nexts { display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
   #c-nexts .btn { position: relative; }
-  #c-nexts { gap: 18px; }
+  #c-nexts { gap: 18px; margin-top: 6px; }
   #c-nexts .main { font-size: 24px; padding: 18px 28px; min-width: 250px; }   /* 다음 레벨: 가장 큰 버튼 */
   #c-nexts .others { display: flex; gap: 10px; justify-content: center; }
   #c-nexts .others .btn { font-size: 13px; padding: 9px 12px; min-width: 0; }
@@ -142,10 +142,19 @@
   #c-big { font-size: 34px; font-weight: 800; color: var(--green); text-align: center; }
   #c-big small { display: block; font-size: 17px; color: var(--ink); }
   #c-big .df { color: var(--gold); letter-spacing: 1px; margin-left: 4px; }
-  #c-text .gain { color: var(--gold); font-size: 32px; font-weight: 900; }
-  #c-text .same { font-weight: 700; }
-  #c-text .rec { display: inline-block; background: var(--amber); color: #2b313b; font-size: 12px; font-weight: 800;
-                 border-radius: 10px; padding: 0 8px; vertical-align: middle; }
+  #c-text { width: 100%; max-width: 280px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  #c-text .head { display: flex; flex-direction: column; align-items: center; gap: 2px; line-height: 1.2; }
+  #c-text .gain { color: var(--gold); font-size: 36px; font-weight: 900; }
+  #c-text .same { font-size: 18px; font-weight: 700; }
+  #c-text .rec { background: var(--amber); color: #2b313b; font-size: 12px; font-weight: 800; border-radius: 10px; padding: 2px 10px; }
+  /* 기록 3칸: 이름은 작게 위에, 숫자는 크게 아래에 */
+  #c-text .stats { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); background: var(--card);
+                   border: 1px solid var(--line); border-radius: 10px; padding: 8px 0; line-height: 1.3; }
+  #c-text .stats div + div { border-left: 1px solid var(--line); }
+  #c-text .stats small { display: block; font-size: 12px; color: var(--sub); }
+  #c-text .stats b { font-size: 20px; color: var(--ink); font-variant-numeric: tabular-nums; }
+  #c-text .stats .min { color: var(--green); }
+  #c-text .mybest { font-size: 13px; }
   /* 시작 화면 랭킹 (놀이터의 오늘 / 이번 주 / 역대) */
   .rk-box { width: 100%; max-width: 320px; background: var(--card, rgba(255,255,255,.06)); border-radius: 12px; padding: 10px 12px; }
   .rk-box[hidden] { display: none; }
@@ -219,7 +228,7 @@
     </div>
     <div id="clear">
       <div id="c-big">클리어!</div>
-      <p class="desc" id="c-text"></p>
+      <div class="desc" id="c-text"></div>
       <div id="c-nexts"></div>
       <button class="btn sub" id="c-retry">⟲ 다시 도전</button>
       <button class="btn sub" id="c-list">☰ stages</button>
@@ -936,11 +945,12 @@
       $("c-big").innerHTML = `<small>level ${l.no} <span class="df">${stars(diff(l))}</span></small>` + (mv === l.min ? "✓ 최소 이동 클리어!" : "클리어!");
       // 크게 보여줄 것은 이번에 얻은 점수 하나. 나머지는 작게
       const gain = stagePts(l, best[l.id]) - (prev != null ? stagePts(l, prev) : 0);   // 이 판에서 새로 늘어난 점수
-      const badge = prev != null && improved ? ' <span class="rec">🎉 새 기록</span>' : "";
-      let t = (gain > 0 ? `<span class="gain">+${gain}점</span>` : `<span class="same">점수 변화 없음</span>`) + badge +
-        `<br>${mv}번 이동 · <span class="minb">최소 ${l.min}번</span>`;
-      if (mv > best[l.id]) t += `<br>내 최고 ${best[l.id]}번`;   // 예전보다 못한 판일 때만
-      t += `<br>총점 <b style="color:var(--gold)">${score()}</b>`;
+      const badge = prev != null && improved ? '<span class="rec">🎉 새 기록</span>' : "";
+      let t = `<div class="head">${gain > 0 ? `<span class="gain">+${gain}점</span>` : `<span class="same">점수 변화 없음</span>`}${badge}</div>` +
+        `<div class="stats"><div><small>이동</small><b>${mv}번</b></div>` +
+        `<div><small>최소</small><b class="min">${l.min}번</b></div>` +
+        `<div><small>총점<span class="pos"></span></small><b>${score()}</b></div></div>`;
+      if (mv > best[l.id]) t += `<div class="mybest">내 최고 ${best[l.id]}번</div>`;   // 예전보다 못한 판일 때만
       $("c-text").innerHTML = t;
       renderNexts();
       $("clear").classList.add("on");
@@ -948,7 +958,7 @@
       if (!calm) $("c-big").animate([{ scale: ".3" }, { scale: "1.15" }, { scale: "1" }], { duration: 420, easing: "ease-out" });
       if (improved) {                    // 점수가 바뀐 경우만 서버에 보내고, 순위는 응답이 오면 덧붙임
         const r = await submitScoreNow();
-        if (r && r.rank) $("c-text").innerHTML += ` · ${r.rank}위`;
+        if (r && r.rank && cur === mine) $("c-text").querySelector(".pos").textContent = ` · ${r.rank}위`;
       }
     }, 550);
   }
