@@ -728,15 +728,15 @@
     c.el.animate([{ transform: "none" }, { transform: sc(0.9, 1.08) }, { transform: sc(1.04, 0.97) }, { transform: "none" }],
                  { duration: 280, delay: delay || 0, easing: "ease-out" });
   }
-  // 막힌 쪽으로 밀었을 때: 부딪힌 차(없으면 판)가 흔들리고 불꽃이 튄다
+  // 막힌 쪽으로 밀었을 때: 부딪힌 차가 흔들리고 불꽃이 튄다
   function bump(i, dir) {
     const c = cur.cars[i];
     const at = dir > 0 ? drag.hi + c.len : drag.lo - 1;        // 막고 있는 칸
     const inside = at >= 0 && at < N;
     const j = inside ? grid(i)[c.h ? c.y : at][c.h ? at : c.x] : -1;
-    const el = j >= 0 ? cur.cars[j].el : board;
+    const el = j >= 0 ? cur.cars[j].el : null;      // 벽이면 흔들지 않고 불꽃만
     const push = (d) => (c.h ? `${d * dir}px 0` : `0 ${d * dir}px`);
-    if (!calm) el.animate([{ translate: "0 0" }, { translate: push(j >= 0 ? 6 : 4) }, { translate: push(-3) }, { translate: push(1.5) }, { translate: "0 0" }],
+    if (!calm && el) el.animate([{ translate: "0 0" }, { translate: push(6) }, { translate: push(-3) }, { translate: push(1.5) }, { translate: "0 0" }],
                           { duration: 260, easing: "ease-out" });
     const edge = dir > 0 ? drag.hi : drag.lo;
     burst(c, c.h ? edge : c.x, c.h ? c.y : edge, dir, -1, 7, 6, "#ffd45c");
