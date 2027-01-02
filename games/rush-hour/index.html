@@ -491,6 +491,7 @@
     cur.lastEarned = earnedHints();
     $("clear").classList.remove("on");
     buildBoard(); updateInfo(); show("s-play");
+    if (!keep) intro();       // "처음부터"는 따로 미끄러지는 애니메이션이 있다
   }
 
   // ---------- 힌트 ----------
@@ -752,6 +753,23 @@
                                         { duration: 420, delay: 120, easing: "ease-in-out" });
     }
     ex.classList.toggle("open", open);
+  }
+  // 판을 시작할 때: 차들이 위에서 하나씩 '톡톡' 내려앉고, 빨간 차가 마지막에 '쿵'
+  function intro() {
+    if (calm) return;
+    const mine = cur;
+    const order = cur.cars.slice(1).sort((a, b) => (a.x + a.y) - (b.x + b.y)).concat(cur.cars[0]);   // 왼쪽 위부터 차례로
+    const step = Math.min(60, 500 / order.length);
+    order.forEach((c, k) => {
+      const red = c === cur.cars[0], delay = k * step + (red ? 150 : 0), ms = red ? 340 : 260;
+      c.el.animate([{ translate: "0 -36px", scale: red ? "1.5" : "1.25", opacity: 0 }, { opacity: 1, offset: 0.4 }, { translate: "0 0", scale: "1", opacity: 1 }],
+                   { duration: ms, delay, easing: "cubic-bezier(.5,0,.8,.5)", fill: "backwards" });
+      squash(c, delay + ms);
+      setTimeout(() => {
+        if (cur !== mine || !$("s-play").classList.contains("on")) return;
+        if (red) { sfx.drop(); buzz(15); } else sfx.tick(k / 2);
+      }, delay + ms);
+    });
   }
   // 클리어 색종이
   function confetti() {
