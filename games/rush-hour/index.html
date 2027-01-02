@@ -823,7 +823,10 @@
     const c = cur.cars[drag.i];
     c.el.classList.remove("drag");
     c.el.onpointermove = c.el.onpointerup = c.el.onpointercancel = null;
-    const np = Math.round(drag.pos), op = drag.startPos;
+    const op = drag.startPos;
+    // 빨간 차 앞이 출구까지 뚫려 있으면, 오른쪽으로 살짝만 밀어도 끝까지 나간다
+    const escape = drag.i === 0 && drag.hi === N - 2 && drag.pos - op > 0.2;
+    const np = escape ? N - 2 : Math.round(drag.pos);
     drag = null;
     if (np !== op) {
       cur.hist.push({ i: cur.cars.indexOf(c), from: op, moves: cur.moves });
