@@ -97,11 +97,11 @@
   #exit { position: absolute; right: -8px; top: 108px; width: 8px; height: 54px; background: var(--board); }
   .cell { position: absolute; width: 54px; height: 54px; }
   /* 차: 둥근 몸체 + 유리창 + 앞뒤 라이트 + 아래쪽 그림자 */
-  .car { position: absolute; border-radius: 6px; cursor: grab; transition: left .12s, top .12s;
+  .car { position: absolute; border-radius: 6px; cursor: grab; transition: left .12s, top .12s, scale .15s, box-shadow .15s;
          background-image: linear-gradient(rgba(255,255,255,.1), rgba(0,0,0,.05));
          box-shadow: 0 4px 0 rgba(0,0,0,.3), 0 6px 8px rgba(0,0,0,.2); }
-  .car.drag { transition: none; cursor: grabbing; z-index: 5;
-              box-shadow: 0 0 0 3px var(--amber), 0 4px 0 rgba(0,0,0,.25), 0 9px 14px rgba(0,0,0,.35); }
+  .car.drag { transition: scale .12s cubic-bezier(.3,1.8,.5,1), box-shadow .12s; scale: 1.06; cursor: grabbing; z-index: 5;
+              box-shadow: 0 0 0 3px var(--amber), 0 7px 0 rgba(0,0,0,.2), 0 13px 16px rgba(0,0,0,.35); }
   .car i { position: absolute; display: block; }
   .car .gl { background: rgba(255,255,255,.32); border-radius: 3px; display: flex; align-items: center; justify-content: center; }
   .car .ls { background: rgba(0,0,0,.45); border-radius: 2px; }
@@ -112,6 +112,10 @@
   .car.red { z-index: 3; background-color: #dc3b2a; }
   .car.red .gl { background: rgba(255,255,255,.22); }
   .car.red .gl b { color: #fff; font-size: 14px; font-weight: 900; letter-spacing: 1px; }
+  /* 손맛 효과: 먼지, 불꽃, 색종이, 열린 출구 */
+  .fx { position: absolute; pointer-events: none; z-index: 7; border-radius: 50%; }
+  .confetti { position: absolute; width: 8px; height: 12px; border-radius: 2px; pointer-events: none; z-index: 11; }
+  #exit.open { background: var(--amber); box-shadow: 0 0 14px 4px var(--amber); animation: blink .5s ease-in-out infinite alternate; }
   #msg { min-height: 1.5em; font-size: 14px; color: var(--msg); font-weight: 700; }
   #timer { font-size: 16px; color: var(--sub); font-weight: 700; min-width: 72px; text-align: left; font-variant-numeric: tabular-nums; }
   #btn-hint { background: var(--amber); color: #2b313b; }
@@ -321,9 +325,25 @@
     s.start(t); s.stop(t + dur + 0.02);
   }
   const sfx = {
-    tick() {        // 끌다가 한 칸 지날 때 '틱'
+    tick(n) {       // 끌다가 한 칸 지날 때 '틱' (n: 몇 번째 칸인지 → 칸마다 음이 달라진다)
       const a = !muted && audio(); if (!a) return;
-      tone(a, a.currentTime, 180, 90, 0.07, 0.18);
+      const f = 180 * Math.pow(1.12, n || 0);
+      tone(a, a.currentTime, f, f / 2, 0.07, 0.18);
+    },
+    grab() {        // 차를 집을 때 '딸깍'
+      const a = !muted && audio(); if (!a) return;
+      tone(a, a.currentTime, 320, 520, 0.05, 0.1, "triangle");
+    },
+    bump() {        // 다른 차나 벽에 '쿵'
+      const a = !muted && audio(); if (!a) return;
+      const t = a.currentTime;
+      tone(a, t, 110, 40, 0.16, 0.45);
+      swish(a, t, 900, 200, 0.08, 0.25, 0.8);
+    },
+    horn() {        // 빨간 차 길이 열렸을 때 '빵빵'
+      const a = !muted && audio(); if (!a) return;
+      const t = a.currentTime + 0.1;
+      [0, 0.15].forEach((d) => { tone(a, t + d, 440, 440, 0.11, 0.07, "square"); tone(a, t + d, 554, 554, 0.11, 0.06, "square"); });
     },
     drop() {        // 차를 내려놓을 때 '툭'
       const a = !muted && audio(); if (!a) return;
@@ -640,7 +660,8 @@
   }, 250);
 
   function buildBoard() {
-    board.querySelectorAll(".car, .ghost").forEach((e) => e.remove());
+    board.querySelectorAll(".car, .ghost, .fx").forEach((e) => e.remove());
+    document.querySelectorAll(".confetti").forEach((e) => e.remove());
     cur.cars.forEach((c, i) => {
       const d = document.createElement("div");
       d.className = "car " + (c.h ? "h" : "v") + (i === 0 ? " red" : "");
@@ -652,6 +673,7 @@
       d.addEventListener("pointerdown", (e) => dragStart(e, i));
       board.appendChild(d);
     });
+    markExit(false);
   }
   function place(c) { c.el.style.left = c.x * CELL + 2 + "px"; c.el.style.top = c.y * CELL + 2 + "px"; }
 
@@ -680,23 +702,103 @@
     return [lo, hi];
   }
 
+  // ---------- 손맛 효과 (기기에서 '동작 줄이기'를 켠 경우는 생략) ----------
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const buzz = (ms) => { try { if (navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.(ms); } catch {} };  // 휴대폰 진동(지원 기기만)
+  // 작은 알갱이 하나: (x,y)에서 (dx,dy)만큼 날아가며 사라진다
+  function particle(x, y, dx, dy, size, color, ms) {
+    if (calm) return;
+    const p = document.createElement("i");
+    p.className = "fx";
+    p.style.cssText = `left:${x - size / 2}px;top:${y - size / 2}px;width:${size}px;height:${size}px;background:${color}`;
+    board.appendChild(p);
+    p.animate([{ transform: "none", opacity: 1 }, { transform: `translate(${dx}px,${dy}px) scale(.3)`, opacity: 0 }],
+              { duration: ms, easing: "cubic-bezier(.2,.7,.4,1)", fill: "forwards" }).onfinish = () => p.remove();
+  }
+  // 차의 앞(side=1) 또는 뒤(side=-1) 끝에서 알갱이를 뿌린다. out: 날아가는 방향 (1=진행 방향, -1=반대)
+  function burst(c, x, y, side, out, count, size, color) {
+    const w = (c.h ? c.len : 1) * CELL, ht = (c.h ? 1 : c.len) * CELL;
+    for (let k = 0; k < count; k++) {
+      const across = (Math.random() - 0.5) * CELL * 0.8, far = side * out * (8 + Math.random() * 20), s = size * (0.6 + Math.random() * 0.8);
+      if (c.h) particle(x * CELL + (side > 0 ? w : 0), y * CELL + ht / 2 + across, far, across * 0.5, s, color, 300 + Math.random() * 200);
+      else particle(x * CELL + w / 2 + across, y * CELL + (side > 0 ? ht : 0), across * 0.5, far, s, color, 300 + Math.random() * 200);
+    }
+  }
+  // 멈출 때 차체가 움직이던 방향으로 납작해졌다가 돌아온다
+  function squash(c, delay) {
+    if (calm) return;
+    const sc = (a, b) => (c.h ? `scale(${a},${b})` : `scale(${b},${a})`);
+    c.el.animate([{ transform: "none" }, { transform: sc(0.9, 1.08) }, { transform: sc(1.04, 0.97) }, { transform: "none" }],
+                 { duration: 280, delay: delay || 0, easing: "ease-out" });
+  }
+  // 막힌 쪽으로 밀었을 때: 부딪힌 차(없으면 판)가 흔들리고 불꽃이 튄다
+  function bump(i, dir) {
+    const c = cur.cars[i];
+    const at = dir > 0 ? drag.hi + c.len : drag.lo - 1;        // 막고 있는 칸
+    const inside = at >= 0 && at < N;
+    const j = inside ? grid(i)[c.h ? c.y : at][c.h ? at : c.x] : -1;
+    const el = j >= 0 ? cur.cars[j].el : board;
+    const push = (d) => (c.h ? `${d * dir}px 0` : `0 ${d * dir}px`);
+    if (!calm) el.animate([{ translate: "0 0" }, { translate: push(j >= 0 ? 6 : 4) }, { translate: push(-3) }, { translate: push(1.5) }, { translate: "0 0" }],
+                          { duration: 260, easing: "ease-out" });
+    const edge = dir > 0 ? drag.hi : drag.lo;
+    burst(c, c.h ? edge : c.x, c.h ? c.y : edge, dir, -1, 7, 6, "#ffd45c");
+    sfx.bump(); buzz(20);
+  }
+  // 빨간 차 앞이 뚫렸는지 표시. 새로 뚫린 순간에는 '빵빵' 하고 폴짝
+  const pathOpen = () => cur.cars[0].x < N - 2 && range(0)[1] === N - 2;
+  function markExit(celebrate) {
+    const open = pathOpen(), ex = $("exit");
+    if (open && celebrate && !ex.classList.contains("open")) {
+      sfx.horn(); buzz([15, 60, 15]);
+      if (!calm) cur.cars[0].el.animate([{ translate: "0 0" }, { translate: "0 -7px" }, { translate: "0 0" }, { translate: "0 -4px" }, { translate: "0 0" }],
+                                        { duration: 420, delay: 120, easing: "ease-in-out" });
+    }
+    ex.classList.toggle("open", open);
+  }
+  // 클리어 색종이
+  function confetti() {
+    if (calm) return;
+    const box = $("s-play");
+    for (let k = 0; k < 48; k++) {
+      const p = document.createElement("i"), x = Math.random() * 344, drift = (Math.random() - 0.5) * 120;
+      p.className = "confetti";
+      p.style.cssText = `left:${x}px;top:-16px;background:${k % 5 ? COLORS[k % COLORS.length] : "#dc3b2a"}`;
+      box.appendChild(p);
+      p.animate([{ transform: "translate(0,0) rotate(0)", opacity: 1 },
+                 { transform: `translate(${drift}px,${420 + Math.random() * 240}px) rotate(${(Math.random() - 0.5) * 900}deg)`, opacity: 0 }],
+                { duration: 1100 + Math.random() * 900, delay: Math.random() * 250, easing: "cubic-bezier(.3,.3,.6,1)", fill: "both" })
+        .onfinish = () => p.remove();
+    }
+  }
+
   let drag = null;
   function dragStart(e, i) {
     if (cur.done || cur.lock) return;
     e.preventDefault();
     const c = cur.cars[i], [lo, hi] = range(i);
     drag = { i, lo, hi, startPos: c.h ? c.x : c.y, startPx: c.h ? e.clientX : e.clientY, pos: c.h ? c.x : c.y };
+    c.el.style.transition = "";      // 직전 착지 애니메이션이 남아 있으면 끌기가 굼떠지지 않게 지운다
     c.el.classList.add("drag");
+    sfx.grab(); buzz(8);
     c.el.setPointerCapture(e.pointerId);
     const scale = stage.getBoundingClientRect().width / 360;
     drag.scale = scale;
     c.el.onpointermove = (ev) => {
       const px = ((c.h ? ev.clientX : ev.clientY) - drag.startPx) / drag.scale;
       let p = drag.startPos + px / CELL;
-      p = Math.max(drag.lo, Math.min(drag.hi, p));
+      const over = p - Math.max(drag.lo, Math.min(drag.hi, p));    // 갈 수 있는 범위를 넘어 민 만큼
+      p -= over;
       drag.pos = p;
       const cell = Math.round(p);
-      if (cell !== drag.cell) { if (drag.cell != null) sfx.tick(); drag.cell = cell; }
+      if (cell !== (drag.cell ?? drag.startPos)) { sfx.tick(cell - drag.startPos); buzz(5); }
+      drag.cell = cell;
+      // 막힌 쪽으로 더 밀면 '쿵' (한 번 부딪히면, 손을 뗐다가 다시 밀어야 또 난다). 열린 출구 쪽은 제외
+      const dir = Math.sign(over);
+      const exitSide = i === 0 && dir > 0 && drag.hi === N - 2;
+      if (Math.abs(over) > 0.15 && !exitSide && drag.hit !== dir) { drag.hit = dir; bump(i, dir); }
+      else if (Math.abs(over) < 0.02 && Math.abs(p - (drag.hit < 0 ? drag.lo : drag.hi)) > 0.1) drag.hit = 0;
+      p += dir * Math.min(0.08, Math.abs(over) * 0.2);             // 고무줄처럼 살짝만 더 밀린다
       if (c.h) c.el.style.left = p * CELL + 2 + "px"; else c.el.style.top = p * CELL + 2 + "px";
     };
     c.el.onpointerup = c.el.onpointercancel = () => dragEnd();
@@ -715,9 +817,14 @@
       cur.peak = Math.max(cur.peak, cur.moves);   // 되돌려도 힌트가 줄지 않게 가장 많이 움직인 횟수를 기억
       clearHint();
     }
-    place(c); updateInfo();
-    if (cur.cars[0].x === N - 2 && !cur.done) win();
-    else if (np !== op) sfx.drop();
+    updateInfo();
+    if (cur.cars[0].x === N - 2 && !cur.done) { place(c); win(); return; }
+    slideTo(c, 180, "cubic-bezier(.3,1.7,.5,1)");      // 칸에 '착' 붙는다
+    if (np === op) return;
+    sfx.drop(); squash(c, 90);
+    const dir = Math.sign(np - op);
+    burst(c, c.x, c.y, -dir, 1, 3 + Math.min(6, Math.abs(np - op) * 2), 9, "rgba(210,215,225,.55)");   // 뒤쪽 먼지
+    markExit(true);
   }
 
   // 차를 새 자리로 미끄러지듯 옮긴다 (ms: 걸리는 시간, ease: 움직임 곡선)
@@ -732,6 +839,7 @@
     if (c.h) c.x = h.from; else c.y = h.from;
     cur.moves = h.moves; clearHint(); updateInfo(); sfx.undo();
     slideTo(c, 300, "cubic-bezier(.3,1.5,.5,1)");   // 살짝 튕기며 돌아옴
+    markExit(false);
     c.el.animate([{ filter: "brightness(1.5)" }, { filter: "brightness(1)" }], 300);
   };
   $("btn-reset").onclick = () => {
@@ -800,9 +908,15 @@
     cur.done = true;
     clearHint();
     const red = cur.cars[0].el;
-    red.style.transition = "left .45s cubic-bezier(.5,0,1,.6)";   // 천천히 출발해서 쭉 가속하며 빠져나감
+    red.style.transition = "left .55s cubic-bezier(.6,-.35,.9,.6)";   // 살짝 뒤로 움찔했다가 쭉 가속하며 빠져나감
     red.style.left = (N * CELL + 20) + "px";
-    sfx.win();
+    sfx.win(); buzz([30, 40, 80]);
+    red.animate([{ opacity: 1 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: 600, fill: "forwards" });   // 빠져나간 차는 사라진다
+    $("exit").classList.add("open");
+    const mine = cur;
+    for (let k = 0; k < 7; k++) setTimeout(() => {            // 타이어 연기
+      if (cur === mine) burst(cur.cars[0], N - 2 + k * 0.12, cur.cars[0].y, -1, 1, 3, 14, "rgba(225,228,235,.6)");
+    }, k * 45);
     updateInfo();
     const l = cur.level, prev = best[l.id], mv = cur.moves;
     let improved = prev == null || mv < prev;
@@ -820,11 +934,13 @@
       $("c-text").innerHTML = t;
       renderNexts();
       $("clear").classList.add("on");
+      confetti();
+      if (!calm) $("c-big").animate([{ scale: ".3" }, { scale: "1.15" }, { scale: "1" }], { duration: 420, easing: "ease-out" });
       if (improved) {                    // 점수가 바뀐 경우만 서버에 보내고, 순위는 응답이 오면 덧붙임
         const r = await submitScoreNow();
         if (r && r.rank) $("c-text").innerHTML += ` · ${r.rank}위`;
       }
-    }, 450);
+    }, 550);
   }
 
   // ---------- 시작 화면: 놀이터(Lounge4P)의 오늘 / 이번 주 / 역대 랭킹 ----------
